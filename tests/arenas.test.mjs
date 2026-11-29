@@ -12,7 +12,7 @@ test('three landmark arenas have distinct collision layouts',()=>{
 });
 test('all arena/mission combinations retain reachable objectives and vehicle beacons',()=>{
   for(const arena of ARENAS)for(const op of OPERATIONS){
-    applyOperationLayout(op.id,arena.id);const reachable=new Set(['11,18']),queue=[[11,18]];
+    applyOperationLayout(op.id,arena.id);const start=(op.spawn||[11.5,18.5]).map(Math.floor);assert.equal(map[start[1]][start[0]],0,'mission spawn must be open');const reachable=new Set([start.join(',')]),queue=[start];
     for(let n=0;n<queue.length;n++){const [x,y]=queue[n];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,key=`${nx},${ny}`;if(map[ny]?.[nx]===0&&!reachable.has(key)){reachable.add(key);queue.push([nx,ny]);}}}
     for(const stage of arenaOperation(op,arena.id).stages)for(const point of [stage.target,stage.beacon,...(stage.nodes||[]).map(n=>[n.x,n.y])].filter(Boolean)){
       const key=`${Math.floor(point[0])},${Math.floor(point[1])}`;assert.ok(reachable.has(key),`${arena.id}/${op.id}/${stage.code}: ${key} not reachable`);

@@ -338,7 +338,7 @@ let accountCheckPending=true;
     // A vehicle already overlapping something (bad spawn, knocked into cover) may still move as long as the move
     // does not make the overlap worse, so it can always drive itself free.
     function canMoveVehicle(x,y,index){if(isWall(x,y))return false;const blocked=vehicleBlockCount(x,y,index);if(!blocked)return true;const car=state.cars[index],here=vehicleBlockCount(car.x,car.y,index);return here>0&&blocked<=here&&(x!==car.x||y!==car.y);}
-    function stairHeight(x,y){for(const stair of STAIR_ZONES)if(x>=stair.x1&&x<=stair.x2&&y>=stair.y1&&y<=stair.y2){let t=(y-stair.y1)/(stair.y2-stair.y1);if(stair.reverse)t=1-t;return GROUND_HEIGHT+t*.82;}return null;}
+    function stairHeight(x,y){if(currentOp()?.id==='black-friday')return null;for(const stair of STAIR_ZONES)if(x>=stair.x1&&x<=stair.x2&&y>=stair.y1&&y<=stair.y2){let t=(y-stair.y1)/(stair.y2-stair.y1);if(stair.reverse)t=1-t;return GROUND_HEIGHT+t*.82;}return null;}
     function surfaceHeight(x,y) { const stair=stairHeight(x,y);if(stair!==null)return stair;return supportHeight(x,y,state.brokenGlass); }
     function normAngle(a) { while(a>Math.PI)a-=TAU; while(a<-Math.PI)a+=TAU; return a; }
 
@@ -1027,7 +1027,7 @@ let accountCheckPending=true;
       const stages=missionStages();
       const resumeStage=saved?Math.max(0,Math.min(stages.length-1,Number(saved.wave||1)-1)):0;
       resetPlayer();
-      if(currentOp().id==='black-friday'){player.x=24;player.y=37;player.dir=-Math.PI/2;}
+      if(currentOp().spawn){[player.x,player.y]=currentOp().spawn;player.dir=-Math.PI/2;}
       if(!saved&&weaponUnlocked(selectedLoadout))equipWeapon(selectedLoadout,true);
       // Family mode: thicker vitals so younger / casual players get a fairer run.
       if(state.familyMode&&!saved){
@@ -1870,7 +1870,7 @@ let accountCheckPending=true;
         const intentLength=Math.hypot(mx,my);if(intentLength>1){mx/=intentLength;my/=intentLength;}const desiredVx=mx*targetSpeed,desiredVy=my*targetSpeed,accel=spec.accel??5.4;e.vx+=(desiredVx-e.vx)*Math.min(1,dt*accel);e.vy+=(desiredVy-e.vy)*Math.min(1,dt*accel);const nx=e.x+e.vx*dt,ny=e.y+e.vy*dt,blockedX=!canMoveEnemy(e,nx,e.y,spec.radius),blockedY=!canMoveEnemy(e,e.x,ny,spec.radius);
         if(e.grounded&&e.jumpCooldown<=0&&targetSpeed>1.1&&((blockedX||blockedY)||((e.combatState==='flank'||e.dodgeTimer>0)&&Math.random()<dt*.28))){e.vz=spec.body==='heavy'?3.75:4.35;e.grounded=false;e.jumpCooldown=1.8+Math.random()*2.2;}
         if(!blockedX)e.x=nx;else e.vx*=e.grounded?-.18:.72;if(!blockedY)e.y=ny;else e.vy*=e.grounded?-.18:.72;
-        const enemyFloor=stairHeight(e.x,e.y)??GROUND_HEIGHT;if(!e.grounded){e.vz-=8.9*dt;e.z+=e.vz*dt;if(e.z<=enemyFloor){e.z=enemyFloor;e.vz=0;e.grounded=true;e.landingSquash=1;}}else e.z+=(enemyFloor-e.z)*Math.min(1,dt*12);
+        const enemyFloor=surfaceHeight(e.x,e.y);if(!e.grounded){e.vz-=8.9*dt;e.z+=e.vz*dt;if(e.z<=enemyFloor){e.z=enemyFloor;e.vz=0;e.grounded=true;e.landingSquash=1;}}else e.z+=(enemyFloor-e.z)*Math.min(1,dt*12);
         const movement=Math.hypot(e.vx,e.vy),moved=Math.hypot(e.x-e.lastMoveX,e.y-e.lastMoveY);if(targetSpeed>.25&&moved<.004)e.stuckTimer+=dt;else e.stuckTimer=Math.max(0,e.stuckTimer-dt*2);e.lastMoveX=e.x;e.lastMoveY=e.y;if(e.stuckTimer>.6){if(e.grounded&&e.jumpCooldown<=0){e.vz=4.35;e.grounded=false;e.jumpCooldown=2;}e.stuckTimer=0;e.flank*=-1;e.path=[];e.pathTimer=0;e.decisionTimer=0;e.vx*=.2;e.vy*=.2;}
         const desiredFacing=canSee&&e.combatState!=='retreat'?Math.atan2(dy,dx):movement>.08?Math.atan2(e.vy,e.vx):e.facing,turnDelta=normAngle(desiredFacing-e.facing),turnRate=(spec.turn??4.6)*(e.suppression>.5?.72:1);e.facing=normAngle(e.facing+Math.max(-turnRate*dt,Math.min(turnRate*dt,turnDelta)));e.anim+=dt*(1.4+movement*5.8);
         if(dist<(spec.meleeRange??.76)&&e.meleeCooldown<=0&&lineOfSight(e.x,e.y,player.x,player.y,player.z)){damagePlayer(spec.damage*(spec.meleeMult??.7)*diff.enemyDamage);e.meleeCooldown=spec.meleeRate??1.15;state.threatPulse=.35;}

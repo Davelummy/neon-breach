@@ -1,6 +1,6 @@
 // A fourth campaign operation; combat, vehicles, progression and controls use the shared engine.
 export const BLACK_FRIDAY_OPERATION={
- id:'black-friday',name:'BLACK FRIDAY',short:'BF',environment:'black-friday',
+ id:'black-friday',name:'BLACK FRIDAY',short:'BF',environment:'black-friday',spawn:[24,37],
  purpose:'A hostile cell has seized the department-store district. Secure the evacuation manifest, disable their roadblock relays, stop the commander and extract by vehicle.',
  tagline:'Breach the storefront. Recover the manifest. Break the blockade.',
  debriefVictory:'The manifest is secure, the roadblocks are offline, and the district command cell has been dismantled.',
@@ -13,4 +13,4 @@ export const BLACK_FRIDAY_OPERATION={
  {code:'EXTRACT',type:'extract',title:'CLOSING TIME',objective:'TAKE A VEHICLE AND DRIVE TO SOUTH EXTRACTION',target:[24,33],beacon:[24,43],armObjective:'DRIVE SOUTH TO THE EXTRACTION BEACON',armAnnounce:'SOUTH CORRIDOR // EXTRACTION',armComms:'Vehicle secured. Follow the south boulevard to the beacon.',comms:'The manifest is secure. Take any intact vehicle and drive south.',squad:[['wraith',24,38],['specter',24,40]]}
  ]};
 export const BLACK_FRIDAY_RULES={forceTime:null,sightDay:13.2,sightNight:9.1,noiseMult:1,pistolNightBonus:1,stealth:false,vehicleStage:4,nightVision:false,layoutPatches:{open:[],wall:[]}};
-export function blackFridayRect(o){return {x:24+o.p[0]*.32,y:24+o.p[2]*.32,w:o.s[0]*.32,d:o.s[2]*.32,h:o.s[1]*.32};}
+export function blackFridayRect(o){const x=24+o.p[0]*.32,y=24+o.p[2]*.32;const x1=Math.floor(x-o.s[0]*.16),x2=Math.ceil(x+o.s[0]*.16),y1=Math.floor(y-o.s[2]*.16),y2=Math.ceil(y+o.s[2]*.16);return {x:(x1+x2)/2,y:(y1+y2)/2,w:x2-x1,d:y2-y1,h:o.s[1]*.32};}
