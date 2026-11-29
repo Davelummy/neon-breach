@@ -6,7 +6,7 @@ await rm('dist', { recursive: true, force: true });
 await mkdir('dist/server', { recursive: true });
 await mkdir('dist/.openai', { recursive: true });
 await mkdir('dist/vendor', { recursive: true });
-await cp('public', 'dist', { recursive: true });
+await cp('public', 'dist', { recursive: true, filter: source => !source.split(/[\\/]/).includes('mission-test') });
 await cp('node_modules/three/build/three.module.min.js', 'dist/vendor/three.module.min.js');
 await cp('node_modules/three/build/three.core.min.js', 'dist/vendor/three.core.min.js');
 await cp('public/neon-breach.html', 'dist/index.html');
@@ -32,6 +32,9 @@ async function minifyEsm(code, label) {
 const html = await readFile('public/neon-breach.html', 'utf8');
 const weaponCards=await readFile('public/weapon-cards.js','utf8'),weaponPreview=await readFile('public/weapon-preview.js','utf8'),weaponCardStyles=await readFile('public/weapon-cards.css','utf8');
 const arenaPreview=await readFile('public/arena-preview.js','utf8');
+const blackFridayData=await readFile('public/black-friday-data.js','utf8');
+const blackFridayLayout=await readFile('public/black-friday-layout.js','utf8');
+const blackFridayScene=await readFile('public/black-friday-scene.js','utf8');
 const manifest = await readFile('public/manifest.webmanifest', 'utf8');
 const icon = await readFile('public/icon.svg', 'utf8');
 let scene3d = await readFile('public/scene3d.js', 'utf8');
@@ -69,7 +72,7 @@ renderUtils = await minifyEsm(renderUtils, 'render-utils.js');
 
 // Content hash for service worker cache busting (dist only).
 const hashSource = [html, gameJs, scene3d, dataJs, audioJs, renderUtils, communityJs, accountsJs, combatJs, mobileJs, vehicleRadioJs, checkpointJs, resultsJs, resultsHtml,multiplayerJs,multiplayerMovement,multiplayerHtml,combatPresentation,combatInterface,ammoRules,playerProgression,vehiclePresentation,multiplayerVehicles,cityLife,vehicleHandling,manifest].join('\n');
-const buildHash = createHash('sha256').update(hashSource).update(weaponCards).update(weaponPreview).update(weaponCardStyles).update(arenaPreview).digest('hex').slice(0, 12);
+const buildHash = createHash('sha256').update(hashSource).update(weaponCards).update(weaponPreview).update(weaponCardStyles).update(arenaPreview).update(blackFridayData).update(blackFridayLayout).update(blackFridayScene).digest('hex').slice(0, 12);
 serviceWorker = serviceWorker.replaceAll('__BUILD_HASH__', buildHash);
 
 await writeFile('dist/game.js', gameJs);
@@ -135,6 +138,9 @@ const binaryAssets = ${JSON.stringify(binaryAssets)};
 const campaignSchema = ${JSON.stringify(campaignSchema)};
 const campaignIndex = ${JSON.stringify(campaignIndex)};
 const assets = {
+  '/black-friday-data.js': { body: ${JSON.stringify(blackFridayData)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
+  '/black-friday-layout.js': { body: ${JSON.stringify(blackFridayLayout)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
+  '/black-friday-scene.js': { body: ${JSON.stringify(blackFridayScene)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
   '/weapon-cards.js': { body: ${JSON.stringify(weaponCards)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
   '/weapon-preview.js': { body: ${JSON.stringify(weaponPreview)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },
   '/arena-preview.js': { body: ${JSON.stringify(arenaPreview)}, type: 'text/javascript; charset=utf-8', cache: 'no-cache' },

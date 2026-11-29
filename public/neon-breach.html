@@ -48,6 +48,7 @@
     #threeGame { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; display: block; pointer-events: none; background: #05070c; }
     /* Keep the 2D canvas as an invisible input target above the Three.js layer.
        Opacity 0 still receives clicks/pointer-lock; never use pointer-events:none here. */
+    body:not(.three-ready):not(.three-fallback) #game { visibility:hidden; }
     body.three-ready #game { opacity: 0; background: transparent; pointer-events: auto; z-index: 2; }
     body.three-ready #threeGame { z-index: 1; }
     .hidden { display: none !important; }
@@ -422,7 +423,9 @@
 
     #menuRoot {
       z-index: 20;
-      overflow: auto;
+      display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+      box-sizing:border-box;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+      touch-action:pan-y;-webkit-overflow-scrolling:touch;
       background:
         radial-gradient(ellipse 80% 60% at 50% 20%, rgba(49,245,219,.08), transparent 55%),
         radial-gradient(ellipse 50% 40% at 80% 80%, rgba(166,108,255,.07), transparent 50%),
@@ -504,7 +507,7 @@
 
     .menu-screen {
       display: none; width: min(520px, 100%); position: relative; z-index: 2;
-      margin: auto;
+      flex-shrink:0;margin:auto 0;
     }
     .menu-screen.active {
       display: block;
@@ -534,7 +537,7 @@
     #supplyHint { position:absolute;left:50%;top:62%;transform:translateX(-50%);max-width:80vw;padding:8px 12px;background:rgba(4,10,15,.85);color:var(--amber);font-size:12px;text-align:center; }
     #loadoutWeapon,#radioStation { max-width:100%;padding:10px;background:#0b1920;color:var(--ink);border:1px solid var(--cyan); }
     #arenaSelect { width:100%;padding:10px;background:#0b1920;color:var(--ink);border:1px solid var(--cyan); }
-    #arenaPreview{width:100%;height:220px;margin-top:12px;border:1px solid var(--line);background:#07151a;border-radius:8px;overflow:hidden}#arenaPreview canvas{display:block;width:100%;height:100%;touch-action:none}#arenaPreview canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px}.arena-preview-controls{display:flex;gap:8px;margin-top:8px}.arena-preview-controls button{flex:1;min-height:44px;border:1px solid var(--line);background:#0b1920;color:var(--ink)}.arena-preview-controls button.active{color:var(--cyan);border-color:var(--cyan)}@media(max-width:360px),(max-height:420px){#arenaPreview{height:160px}}
+    #arenaPreview{width:100%;height:220px;margin-top:12px;border:1px solid var(--line);background:#07151a;border-radius:8px;overflow:hidden}#arenaPreview canvas{display:block;width:100%;height:100%;touch-action:pan-y}#arenaPreview canvas:focus-visible{outline:3px solid var(--cyan);outline-offset:-3px}.arena-preview-controls{display:flex;gap:8px;margin-top:8px}.arena-preview-controls button{flex:1;min-height:44px;border:1px solid var(--line);background:#0b1920;color:var(--ink)}.arena-preview-controls button.active{color:var(--cyan);border-color:var(--cyan)}@media(max-width:360px),(max-height:420px){#arenaPreview{height:160px}}
     #vehicleButton { position:absolute;right:18px;bottom:215px;pointer-events:auto;z-index:15; }
     /* Icon-first drive/exit/shop button (overrides the old text pill everywhere it is positioned). */
     #hud #vehicleButton, #vehicleButton { width:64px!important;height:64px;max-width:none!important;padding:0;display:grid;place-items:center;border-radius:50%;background:rgba(4,12,18,.8);border:2px solid var(--cyan);color:#eefcff;box-shadow:0 0 0 4px rgba(49,245,219,.12),0 6px 18px rgba(0,0,0,.45);cursor:pointer;animation:drive-ready 1.6s ease-in-out infinite; }
@@ -931,6 +934,7 @@
     }
   </style>
 <link rel="stylesheet" href="/weapon-cards.css">
+<link rel="modulepreload" href="/scene3d.js">
 </head>
 <body>
   <canvas id="game" aria-label="NEON BREACH first-person shooter game"></canvas>
@@ -1073,14 +1077,14 @@
     <div id="screenOps" class="menu-screen">
       <div class="menu-panel">
         <h2>Campaign missions</h2>
-        <p class="sub">Choose an Abuja-inspired arena and a mission. These are fictional layouts, not real landmark replicas.</p>
+        <p class="sub">Choose your mission arena first, then review the mission and set its difficulty in the briefing.</p>
         <label for="arenaSelect" class="selection-label">Mission arena</label>
         <select id="arenaSelect"></select>
         <div id="arenaPreview" aria-describedby="arenaPreviewNote"></div>
         <div class="arena-preview-controls" aria-label="Arena preview lighting"><button type="button" data-time="day">Day</button><button type="button" data-time="night">Night</button></div>
         <p id="arenaPreviewNote" class="sub">Loading 3D arena preview…</p>
         <p id="arenaDescription" class="sub" style="margin:8px 0 14px"></p>
-        <div class="menu-stack" id="opSelect"></div>
+        <div id="operationChoices"><div class="selection-label">Mission objective</div><div class="menu-stack" id="opSelect"></div></div>
         <p id="operationTagline" class="op-tagline" style="margin:12px 0 0"></p>
         <div class="nav-row">
           <button class="secondary" data-goto="screenMain">Back</button>
@@ -1105,13 +1109,14 @@
           <button data-time="night">Night</button>
         </div>
         <div class="mission-brief"><div id="missionClock" class="clock">13:40</div><div><b id="missionCondition">HIGH VISIBILITY</b><span id="missionBriefText">Clear sightlines and longer range.</span></div></div>
-        <details class="quiet-options"><summary id="missionOptionsSummary">Operative · Day · Options</summary>
-        <div class="selection-label">Difficulty</div>
+        <fieldset class="mission-difficulty" style="border:1px solid var(--line);padding:12px;margin:14px 0"><legend class="selection-label">Combat difficulty</legend><p class="sub">Controls enemy strength and damage. Your arena and mission stay the same.</p>
         <div class="difficulty">
           <button data-difficulty="recruit">Recruit</button>
           <button class="active" data-difficulty="operative">Operative</button>
           <button data-difficulty="nightmare">Nightmare</button>
         </div>
+        </fieldset>
+        <details class="quiet-options"><summary id="missionOptionsSummary">Daily challenge · Optional modifiers</summary>
         <div class="campaign-panel" id="dailyPanel" style="margin-top:14px">
           <div class="campaign-head"><div class="micro">Daily</div></div>
           <div class="campaign-row"><div><b id="dailyTitle">Today</b><span id="dailyDesc">—</span></div></div>

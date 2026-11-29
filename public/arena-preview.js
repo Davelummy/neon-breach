@@ -1,3 +1,4 @@
+import {createBlackFridayDistrict} from './black-friday-scene.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {ARENAS,WALL_HEIGHTS,snapshotArena} from './data.js';
 import {createArenaLandmark,populateDistrictRoads} from './combat-presentation.js';
@@ -17,12 +18,13 @@ export function createArenaPreview(container){
   const privateMaterials=new Set();
   const mat=(color,roughness=.8,metalness=.05)=>{const material=new THREE.MeshStandardMaterial({color,roughness,metalness});privateMaterials.add(material);return material;};
   const mesh=(geometry,material)=>new THREE.Mesh(geometry,material);
-  function release(){if(!root)return;const maps=new Set();root.traverse(o=>{if(o.material?.map)maps.add(o.material.map);});for(const texture of maps)texture.dispose();releasePrivateModel(root,new Set());for(const material of privateMaterials)material.dispose();privateMaterials.clear();}
-  function render(){if(disposed)return;const width=Math.max(1,container.clientWidth),height=Math.max(1,container.clientHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1,Math.sqrt(300000/(width*height))));renderer.setSize(width,height,false);camera.aspect=width/height;camera.position.set(20+Math.sin(angle)*34,30,20+Math.cos(angle)*34);camera.lookAt(20,0,20);camera.updateProjectionMatrix();renderer.render(scene,camera);canvas.dataset.arena=arenaId;canvas.dataset.time=time;canvas.dataset.calls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.setAttribute('aria-label',`${ARENAS.find(a=>a.id===arenaId)?.name||'Arena'} · ${time} · 3D preview`);}
+  function release(){if(!root)return;const maps=new Set();root.traverse(o=>{for(const material of (Array.isArray(o.material)?o.material:[o.material]))if(material)for(const value of Object.values(material))if(value?.isTexture)maps.add(value);});for(const texture of maps)texture.dispose();releasePrivateModel(root,new Set());for(const material of privateMaterials)material.dispose();privateMaterials.clear();}
+  function render(){if(disposed)return;const width=Math.max(1,container.clientWidth),height=Math.max(1,container.clientHeight);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1,Math.sqrt(300000/(width*height))));renderer.setSize(width,height,false);camera.aspect=width/height;camera.position.set(20+Math.sin(angle)*34,30,20+Math.cos(angle)*34);camera.lookAt(20,0,20);camera.updateProjectionMatrix();renderer.render(scene,camera);canvas.dataset.ready=String(!!root&&renderer.info.render.triangles>0);canvas.dataset.arena=arenaId;canvas.dataset.time=time;canvas.dataset.calls=String(renderer.info.render.calls);canvas.dataset.triangles=String(renderer.info.render.triangles);canvas.setAttribute('aria-label',`${arenaId==='black-friday'?'Black Friday District':ARENAS.find(a=>a.id===arenaId)?.name||'Arena'} · ${time} · 3D preview`);}
   function setTime(value){time=value==='night'?'night':'day';const night=time==='night';scene.background=new THREE.Color(night?0x0b182c:0xaac8d3);scene.fog=new THREE.Fog(night?0x0b182c:0xaac8d3,55,105);hemi.color.set(night?0x849fdf:0xd9f1ff);hemi.intensity=night?.85:2;sun.color.set(night?0x8eacff:0xffeed1);sun.intensity=night?.65:3;render();}
   function setArena(id){
-    if(id===arenaId)return;const arena=ARENAS.find(a=>a.id===id);if(!arena)return;
+    if(id===arenaId)return;const arena=id==='black-friday'?{id,name:'Black Friday District'}:ARENAS.find(a=>a.id===id);if(!arena)return;
     if(root){scene.remove(root);release();}arenaId=id;root=new THREE.Group();scene.add(root);
+    if(id==='black-friday'){const district=createBlackFridayDistrict(THREE,{onLoad:render});district.visible=true;root.add(district);setTime(time);setTimeout(render,1500);return;}
     const world=snapshotArena(id),dummy=new THREE.Object3D(),groups=new Map();
     const ground=mesh(new THREE.PlaneGeometry(48,48),mat(arena.ground,1,0));ground.rotation.x=-Math.PI/2;ground.position.set(24,-.02,24);root.add(ground);
     for(let y=0;y<48;y++)for(let x=0;x<48;x++){const type=world.map[y][x];if(!type)continue;const height=x===0||y===0||x===47||y===47?2.55:WALL_HEIGHTS[type],key=`${type}:${height}`;if(!groups.has(key))groups.set(key,{type,height,cells:[]});groups.get(key).cells.push([x+.5,y+.5]);}

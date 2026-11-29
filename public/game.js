@@ -5,7 +5,7 @@ import { fetchJson, startCommunity, publishResult, resultUrl, downloadScorecard 
 import {accountUser,isGuest,initializeAccounts,showAccountGate} from './accounts.js';
 import {drawCombatRadar,selectConnectedGamepad} from './combat-interface.js';
 import { MAP_W, MAP_H, GROUND_HEIGHT, WALL_HEIGHTS, DIFFICULTIES, ENEMY_TYPES, WEAPONS, PERKS,
-  CAR_SPAWNS, WAVE_TABLE, MISSIONS, OPERATIONS, MISSION_CONDITIONS, spawns, map, STAIR_ZONES,
+  cellWallHeight, CAR_SPAWNS, WAVE_TABLE, MISSIONS, OPERATIONS, MISSION_CONDITIONS, spawns, map, STAIR_ZONES,
   OP_RULES, MEDAL_DEFS, dailyModifier, evaluateMedals, applyOperationLayout, collectSupply, missionInstruction, missionTactic, ARENAS, WORLD_COVERS, ARENA_COVERS, coverAt, resetKnockedCovers, supportHeight, vehicleDistance, vehicleBounds, arenaOperation, DISTRICT_SPAWNS, separatedSpawn } from '/data.js';
 import { AudioSystem } from '/audio.js';
 import { requestLandscape, initializeInterface } from '/mobile-controls.js';
@@ -86,7 +86,7 @@ let accountCheckPending=true;
     let audio = null;
     try{const savedArena=localStorage.getItem('neon-breach-arena');if(ARENAS.some(a=>a.id===savedArena))state.arenaId=savedArena;}catch{}
     let selectedLoadout=0, radioStation=LIVE_STATIONS[0]?.id||'off', radioVolume=.5;
-    try{selectedLoadout=Math.max(0,Math.min(WEAPONS.length-1,Number(localStorage.getItem('neon-breach-loadout'))||0));if(!localStorage.getItem('neon-breach-radio-pref-v2')){if(localStorage.getItem('neon-breach-live-radio')==='off')localStorage.removeItem('neon-breach-live-radio');localStorage.setItem('neon-breach-radio-pref-v2','1');}radioStation=localStorage.getItem('neon-breach-live-radio')||LIVE_STATIONS[0]?.id||'off';radioVolume=Math.max(0,Math.min(1,Number(localStorage.getItem('neon-breach-radio-volume')??.5)));}catch{}
+    try{selectedLoadout=Math.max(0,Math.min(WEAPONS.length-1,Number(localStorage.getItem('neon-breach-loadout'))||0));if(!localStorage.getItem('neon-breach-radio-pref-v2')){localStorage.setItem('neon-breach-radio-pref-v2','1');}radioStation=localStorage.getItem('neon-breach-live-radio')||LIVE_STATIONS[0]?.id||'off';radioVolume=Math.max(0,Math.min(1,Number(localStorage.getItem('neon-breach-radio-volume')??.5)));}catch{}
     // Directory-backed selections are restored after explicit tuning.
     selectedLoadout=Number.isFinite(selectedLoadout)?Math.floor(selectedLoadout):0;
     if(!Number.isFinite(radioVolume))radioVolume=.5;
@@ -318,7 +318,7 @@ let accountCheckPending=true;
     function isWall(x,y) { return solidCell(Math.floor(x),Math.floor(y))||!!coverAt(x,y); }
     function canMove(x,y,r=.22) { return !isWall(x-r,y-r)&&!isWall(x+r,y-r)&&!isWall(x-r,y+r)&&!isWall(x+r,y+r); }
     function carBlocked(x,y,r=.24,ignore=-1){return state.cars.some((car,index)=>index!==ignore&&vehicleDistance(car,x,y)<r);}
-    function blocksAt(x,y,z){const ix=Math.floor(x),iy=Math.floor(y);if(ix<=0||iy<=0||ix>=MAP_W-1||iy>=MAP_H-1)return true;const cover=coverAt(x,y);if(cover&&z-GROUND_HEIGHT<cover.height-.025)return true;const type=map[iy][ix];if(!solidCell(ix,iy))return false;return z-GROUND_HEIGHT<(WALL_HEIGHTS[type]||1)-.025;}
+    function blocksAt(x,y,z){const ix=Math.floor(x),iy=Math.floor(y);if(ix<=0||iy<=0||ix>=MAP_W-1||iy>=MAP_H-1)return true;const cover=coverAt(x,y);if(cover&&z-GROUND_HEIGHT<cover.height-.025)return true;const type=map[iy][ix];if(!solidCell(ix,iy))return false;return z-GROUND_HEIGHT<(cellWallHeight(ix,iy)||1)-.025;}
     function canMovePlayer(x,y,r=.24) { return !blocksAt(x-r,y-r,player.z)&&!blocksAt(x+r,y-r,player.z)&&!blocksAt(x-r,y+r,player.z)&&!blocksAt(x+r,y+r,player.z)&&(player.z>1.12||!carBlocked(x,y,r)); }
     function canMoveEnemy(e,x,y,r){return !blocksAt(x-r,y-r,e.z)&&!blocksAt(x+r,y-r,e.z)&&!blocksAt(x-r,y+r,e.z)&&!blocksAt(x+r,y+r,e.z)&&!carBlocked(x,y,r);}
     // Ramming: at driving speed, light cover (barriers, crates) in the vehicle's footprint is knocked aside
@@ -351,7 +351,7 @@ let accountCheckPending=true;
       while(true){
         if(sdx<sdy){sdx+=ddx;mx+=sx;side=0;}else{sdy+=ddy;my+=sy;side=1;}
         if(mx<0||my<0||mx>=MAP_W||my>=MAP_H) return {dist:maxDistance,type:1,texX:0,side};
-        const cell=map[my][mx],boundary=mx===0||my===0||mx===MAP_W-1||my===MAP_H-1;hitHeight=boundary?2.55:(WALL_HEIGHTS[cell]||1);if(solidCell(mx,my)&&rayHeight<=hitHeight) break;
+        const cell=map[my][mx],boundary=mx===0||my===0||mx===MAP_W-1||my===MAP_H-1;hitHeight=boundary?2.55:(cellWallHeight(mx,my)||1);if(solidCell(mx,my)&&rayHeight<=hitHeight) break;
         const approx=Math.min(sdx,sdy); if(approx>maxDistance)return {dist:maxDistance,type:0,texX:0,side};
       }
       let dist=side===0?(mx-ox+(1-sx)/2)/dx:(my-oy+(1-sy)/2)/dy; dist=Math.abs(dist);
@@ -417,9 +417,13 @@ let accountCheckPending=true;
     function setOperation(index,persist=true){
       const selected=OPERATIONS[index]?index:0,op=OPERATIONS[selected];state.operation=selected;state.activeOperation=null;
       document.querySelectorAll('[data-operation]').forEach(button=>button.classList.toggle('active',Number(button.dataset.operation)===selected));
+      const blackFriday=op.id==='black-friday';
+      if($('arenaSelect'))$('arenaSelect').value=blackFriday?'black-friday':state.arenaId;
+      if($('operationChoices'))$('operationChoices').hidden=blackFriday;
+      if($('arenaDescription'))$('arenaDescription').textContent=blackFriday?'Black Friday · Philadelphia department-store district. A dedicated five-stage mission through the storefront, blockade and extraction route.':ARENAS.find(a=>a.id===state.arenaId)?.description||'';
       const deploy=$('deployButton');if(deploy)deploy.textContent=`Start ${op.name}`;
       const brief=$('operationTagline');if(brief)brief.textContent=op.tagline;
-      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${ARENAS.find(a=>a.id===state.arenaId)?.name} · ${op.name}`;
+      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name} · ${op.name}`;
       const plan=$('missionPlan');if(plan){plan.replaceChildren();for(const [index,stage] of arenaOperation(op,state.arenaId).stages.entries()){const step=document.createElement('li'),title=document.createElement('strong'),advice=document.createElement('p');title.textContent=`${index+1}. ${stage.objective.toLowerCase()}${stage.type==='defend'?` · hold ${stage.hold}s`:''}`;advice.textContent=missionTactic(stage);step.append(title,advice);plan.append(step);}}
       if($('missionPurpose'))$('missionPurpose').textContent=op.purpose||op.tagline;
       const rules=OP_RULES[op.id];
@@ -427,16 +431,18 @@ let accountCheckPending=true;
       else document.querySelectorAll('[data-time]').forEach(btn=>{btn.disabled=false;});
       if(persist){try{localStorage.setItem('neon-breach-operation',String(selected));}catch{}}
       renderDailyPanel();
+      refreshArenaPreview();
     }
 
     let arenaPreview=null,arenaPreviewToken=0;
     async function refreshArenaPreview(){
       const token=++arenaPreviewToken,container=$('arenaPreview');
-      if(!$('screenOps').classList.contains('active')||state.mode!=='menu'){arenaPreview?.dispose();arenaPreview=null;return;}
-      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='3D arena preview · drag or use arrow keys to rotate';}
+      if(!$('screenOps').classList.contains('active')||$('menuRoot').classList.contains('hidden')){arenaPreview?.dispose();arenaPreview=null;return;}
+      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(currentOp().id==='black-friday'?'black-friday':state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='3D arena preview · drag or use arrow keys to rotate';}
       catch{container.replaceChildren();$('arenaPreviewNote').textContent='3D preview unavailable. You can still select an arena and lighting.';}
     }
     function showMenuScreen(id){
+      pending3DStart=false;if($('deployButton'))$('deployButton').disabled=false;
       document.querySelectorAll('.menu-screen').forEach(el=>el.classList.toggle('active',el.id===id));
       void refreshArenaPreview();
       if(id==='screenMain')document.querySelectorAll('#screenMain details').forEach(el=>el.open=false);
@@ -652,7 +658,8 @@ let accountCheckPending=true;
       $('screenModeButton')?.addEventListener('click',switchScreenMode);
       $('portraitButton')?.addEventListener('click',()=>{$('rotatePrompt').classList.add('hidden');});
       $('touchMoreButton')?.addEventListener('click',()=>{const panel=$('touchExtras'),open=panel.hidden;panel.hidden=!open;$('touchMoreButton').setAttribute('aria-expanded',String(open));input.pointerFire=input.fire=input.shiftFire=false;});
-      const arena=$('arenaSelect');if(arena){for(const value of ARENAS){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;setOperation(state.operation,false);});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
+      const arena=$('arenaSelect');if(arena){for(const value of [...ARENAS,{id:'black-friday',name:'Black Friday · Department Store District'}]){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{if(arena.value==='black-friday'){setOperation(OPERATIONS.findIndex(op=>op.id==='black-friday'));return;}state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}setOperation(currentOp().id==='black-friday'?0:state.operation);});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
+
       // Board on touchdown before movement can hide the proximity button.
       $('vehicleButton')?.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();toggleVehicle();});
       $('vehicleButton')?.addEventListener('click',e=>{if(e.detail===0)toggleVehicle();});
@@ -955,7 +962,7 @@ let accountCheckPending=true;
       updateMissionOptionsSummary();
       arenaPreview?.setTime(selected);
     }
-    function updateMissionOptionsSummary(){const summary=$('missionOptionsSummary');if(summary)summary.textContent=`${DIFFICULTIES[state.difficulty]?.label||'OPERATIVE'} · ${state.timeOfDay==='night'?'Night':'Day'} · Options`;}
+    function updateMissionOptionsSummary(){const summary=$('missionOptionsSummary');if(summary)summary.textContent='Daily challenge · Optional modifiers';}
 
     function setAutoLock(enabled,persist=true,announce=true){
       state.autoLock=!!enabled;if(!state.autoLock)state.lockTarget=null;const menuButton=$('autoLockButton'),touchButton=$('lockButton'),badge=$('lockModeBadge');
@@ -993,9 +1000,16 @@ let accountCheckPending=true;
       return audio;
     }
 
+    let pending3DStart=false,resolveWorldReady;
+    const worldReadyPromise=new Promise(resolve=>{resolveWorldReady=resolve;});
     function startGame(saved=null) {
       if(accountCheckPending){accountInitialization.then(()=>startGame(saved));return;}
       if(!accountUser()){showAccountGate();return;}
+      if(!compatibilityMode&&!state.threeReady){
+        ensureAudio();$('deployButton').disabled=true;
+        if(!pending3DStart){pending3DStart=true;worldReadyPromise.then(()=>{if(!pending3DStart)return;pending3DStart=false;$('deployButton').disabled=false;startGame(saved);});}
+        return;
+      }
       $('guestPostScore')?.classList.add('hidden');
       ensureAudio();
       audio?.stopMenuMusic?.();
@@ -1009,10 +1023,11 @@ let accountCheckPending=true;
       const city=createCityLife(state.arenaId,(x,y)=>canMove(x,y,.25)&&!coverAt(x,y),CAR_SPAWNS);state.civilians=city.civilians;state.gunShop=city.shop;
       state.nightVision=false;$('nightVisionButton').textContent='NVG OFF';$('nightVisionButton').setAttribute('aria-pressed','false');
       state.activeOperation=arenaOperation(OPERATIONS[state.operation],state.arenaId);
-      document.querySelector('.brand-lockup span').textContent=`ABUJA · ${ARENAS.find(a=>a.id===state.arenaId).name.toUpperCase()}`;
+      document.querySelector('.brand-lockup span').textContent=currentOp().id==='black-friday'?'PHILADELPHIA · DEPARTMENT STORE DISTRICT':`ABUJA · ${ARENAS.find(a=>a.id===state.arenaId).name.toUpperCase()}`;
       const stages=missionStages();
       const resumeStage=saved?Math.max(0,Math.min(stages.length-1,Number(saved.wave||1)-1)):0;
       resetPlayer();
+      if(currentOp().id==='black-friday'){player.x=24;player.y=37;player.dir=-Math.PI/2;}
       if(!saved&&weaponUnlocked(selectedLoadout))equipWeapon(selectedLoadout,true);
       // Family mode: thicker vitals so younger / casual players get a fairer run.
       if(state.familyMode&&!saved){
@@ -1022,7 +1037,7 @@ let accountCheckPending=true;
         if(!state.autoLock)setAutoLock(true,false,false);
       }
       if(!saved&&state.daily?.rules?.weaponLock!=null)equipWeapon(state.daily.rules.weaponLock,true);
-      const vehicleHp=perkUnlocked('hull')?perkApply('hull').vehicleHp:100;Object.assign(state,{mode:'playing',wave:resumeStage+1,wavePhase:'mission',waveTimer:0,pending:[],spawnTimer:0,initialWaveCount:1,enemies:[],projectiles:[],pickups:[],particles:[],tracers:[],corpses:[],bloodDecals:[],brokenGlass:new Set(),cars:CAR_SPAWNS.map((car,index)=>({...car,index,occupied:false,speed:0,hp:vehicleIntegrity(car.kind,vehicleHp),maxHp:vehicleIntegrity(car.kind,vehicleHp),boost:100,engineTimer:0,steer:0,groundOffset:0})),totalTime:saved?Number(saved.elapsed_seconds||0):0,announcementTimer:0,messageTimer:0,screenShake:0,muzzle:0,melee:0,musicTimer:.2,musicStep:0,slowMo:0,hitStop:0,eliteSpawned:false,objective:stages[resumeStage].objective,objectiveTarget:[...stages[resumeStage].target],missionStage:resumeStage,missionHold:stages[resumeStage].hold||22,missionSpawnStep:0,missionProgress:0,commsTimer:0,commander:null,extractionArmed:false,tutorialStep:saved?99:0,threatPulse:0,takedowns:saved?Number(saved.takedowns||0):0,roadkills:saved?Number(saved.roadkills||0):0,shieldFlash:0,armorFlash:0,squadAlert:0,lockTarget:null,destroyNodes:[],finisherCam:null,comboPeak:1,damageTaken:0,lastMedals:[]});
+      const vehicleHp=perkUnlocked('hull')?perkApply('hull').vehicleHp:100;Object.assign(state,{mode:'playing',wave:resumeStage+1,wavePhase:'mission',waveTimer:0,pending:[],spawnTimer:0,initialWaveCount:1,enemies:[],projectiles:[],pickups:[],particles:[],tracers:[],corpses:[],bloodDecals:[],brokenGlass:new Set(),cars:(currentOp().id==='black-friday'?[{x:24,y:33,dir:-Math.PI/2,color:'#263a48',kind:'taxi',name:'DISTRICT SEDAN'},{x:20,y:24,dir:0,color:'#8c2924',kind:'taxi',name:'PARKED SEDAN'},{x:40,y:24,dir:Math.PI,color:'#c2aa7a',kind:'taxi',name:'DISTRICT SEDAN'},{x:24,y:6,dir:Math.PI/2,color:'#374e62',kind:'bus',name:'CITY BUS'}]:CAR_SPAWNS).map((car,index)=>({...car,index,occupied:false,speed:0,hp:vehicleIntegrity(car.kind,vehicleHp),maxHp:vehicleIntegrity(car.kind,vehicleHp),boost:100,engineTimer:0,steer:0,groundOffset:0})),totalTime:saved?Number(saved.elapsed_seconds||0):0,announcementTimer:0,messageTimer:0,screenShake:0,muzzle:0,melee:0,musicTimer:.2,musicStep:0,slowMo:0,hitStop:0,eliteSpawned:false,objective:stages[resumeStage].objective,objectiveTarget:[...stages[resumeStage].target],missionStage:resumeStage,missionHold:stages[resumeStage].hold||22,missionSpawnStep:0,missionProgress:0,commsTimer:0,commander:null,extractionArmed:false,tutorialStep:saved?99:0,threatPulse:0,takedowns:saved?Number(saved.takedowns||0):0,roadkills:saved?Number(saved.roadkills||0):0,shieldFlash:0,armorFlash:0,squadAlert:0,lockTarget:null,destroyNodes:[],finisherCam:null,comboPeak:1,damageTaken:0,lastMedals:[]});
       if(saved){player.health=Math.max(1,Number(saved.health||100));player.shield=Math.max(0,Number(saved.shield??50));player.armor=Math.max(0,Number(saved.armor??100));player.score=Number(saved.score||0);player.kills=Number(saved.kills||0);player.shots=Number(saved.shots||0);player.hits=Number(saved.hits||0);equipWeapon(Number(saved.weapon_index||0),true);campaignCloud.id=Number(saved.id);}else campaignCloud.id=null;
       applyPerks(!saved);
       clearMenuFocus();
@@ -1070,9 +1085,11 @@ let accountCheckPending=true;
     let radioDiscovering=false,radioSessionOff=false;
     async function tuneLiveRadio(){
       if(player.carIndex<0||state.mode!=='playing'||radioDiscovering)return;
+      radioSessionOff=false; // An explicit Tune gesture can restart radio after Off.
       if(!liveRadio.stations.length){
         radioDiscovering=true;updateRadioLabel();let storage;try{storage=localStorage;}catch{}
         const stations=await discoverStations({storage});radioDiscovering=false;
+        if(radioSessionOff||player.carIndex<0||state.mode!=='playing'){updateRadioLabel();return;}
         liveRadio.stations=stations;radioStations=['off',...stations.map(s=>s.id)];radioNames=Object.fromEntries([['off','Radio off'],...stations.map(s=>[s.id,s.name])]);
         const picker=$('radioStation');picker.replaceChildren();for(const id of radioStations){const option=document.createElement('option');option.value=id;option.textContent=radioNames[id];picker.append(option);}
         if(stations.length&&!stations.some(s=>s.id===radioStation))radioStation=stations[0].id;
@@ -1543,8 +1560,8 @@ let accountCheckPending=true;
         const previousX=car.x,previousY=car.y,nx=car.x+Math.cos(car.dir)*car.speed*dt,ny=car.y+Math.sin(car.dir)*car.speed*dt;ramCovers(car,nx,ny);if(canMoveVehicle(nx,ny,player.carIndex)){car.x=nx;car.y=ny;}
         // Glancing contact scrapes along the wall instead of stopping dead; a head-on hit bounces back so
         // the driver can steer away (vehicles cannot turn at zero speed, which used to wedge buses).
-        else if(canMoveVehicle(nx,car.y,player.carIndex)){car.x=nx;car.speed*=.82;state.screenShake=Math.max(state.screenShake,.2);}
-        else if(canMoveVehicle(car.x,ny,player.carIndex)){car.y=ny;car.speed*=.82;state.screenShake=Math.max(state.screenShake,.2);}
+        else if(canMoveVehicle(nx,car.y,player.carIndex)){car.x=nx;car.speed*=Math.exp(-dt*7);state.screenShake=Math.max(state.screenShake,.2);}
+        else if(canMoveVehicle(car.x,ny,player.carIndex)){car.y=ny;car.speed*=Math.exp(-dt*7);state.screenShake=Math.max(state.screenShake,.2);}
         // Head-on: a real impact bounces back; gently pushing into a wall just stops, so the driver can pivot out.
         else{const impact=Math.abs(car.speed);if(impact<1.2){const pushSign=Math.sign(car.speed||1);car.speed=0;if(!canMoveVehicle(car.x,car.y,player.carIndex)){
           // A nose flush against the wall would swing a corner into it while pivoting: ease back a few cm first.
@@ -1780,12 +1797,13 @@ let accountCheckPending=true;
       let best=null,bestScore=Infinity;const radius=e.type==='wraith'?5:4,threatX=e.canSee?player.x:e.lastSeenX,threatY=e.canSee?player.y:e.lastSeenY;
       for(let y=Math.max(1,Math.floor(e.y-radius));y<=Math.min(MAP_H-2,Math.ceil(e.y+radius));y++)for(let x=Math.max(1,Math.floor(e.x-radius));x<=Math.min(MAP_W-2,Math.ceil(e.x+radius));x++){
         if(!openTacticalCell(x,y))continue;const px=x+.5,py=y+.5,hidden=!lineOfSight(threatX,threatY,px,py,GROUND_HEIGHT),wallNear=isWall(px+.7,py)||isWall(px-.7,py)||isWall(px,py+.7)||isWall(px,py-.7);if(!hidden||!wallNear)continue;
-        const score=Math.hypot(px-e.x,py-e.y)+Math.abs(Math.hypot(px-threatX,py-threatY)-5)*.18;if(score<bestScore){bestScore=score;best=[px,py];}
+        const occupied=state.enemies.some(other=>other!==e&&!other.dead&&(Math.hypot(other.x-px,other.y-py)<1.1||other.tacticalTarget&&Math.hypot(other.tacticalTarget[0]-px,other.tacticalTarget[1]-py)<1.1));if(occupied)continue;const score=Math.hypot(px-e.x,py-e.y)+Math.abs(Math.hypot(px-threatX,py-threatY)-5)*.18;if(score<bestScore){bestScore=score;best=[px,py];}
       }
       return best;
     }
     function findFlankPoint(e){
-      const side=e.flank,base=Math.atan2(player.y-e.y,player.x-e.x)+side*Math.PI/2;for(const range of [3.8,3,2.2]){const tx=Math.floor(player.x+Math.cos(base)*range),ty=Math.floor(player.y+Math.sin(base)*range);for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++)if(openTacticalCell(tx+ox,ty+oy))return[tx+ox+.5,ty+oy+.5];}return[player.x,player.y];
+      const tx=e.canSee?player.x:e.lastSeenX,ty=e.canSee?player.y:e.lastSeenY,base=Math.atan2(ty-e.y,tx-e.x);let best=null,score=Infinity;
+      for(const side of [e.flank,-e.flank])for(const range of [3.8,5.2,2.8]){const angle=base+side*Math.PI/2,x=Math.floor(tx+Math.cos(angle)*range),y=Math.floor(ty+Math.sin(angle)*range);for(const [ox,oy] of [[0,0],[1,0],[-1,0],[0,1],[0,-1]]){if(!openTacticalCell(x+ox,y+oy))continue;const p=[x+ox+.5,y+oy+.5];const crowd=state.enemies.filter(other=>other!==e&&!other.dead&&(Math.hypot(other.x-p[0],other.y-p[1])<1.4||other.tacticalTarget&&Math.hypot(other.tacticalTarget[0]-p[0],other.tacticalTarget[1]-p[1])<1.4)).length;const cost=Math.hypot(p[0]-e.x,p[1]-e.y)+crowd*7+(side===e.flank?0:1.2);if(cost<score){score=cost;best=p;}}}return best||[tx,ty];
     }
     function findPeekPoint(e){
       const tx=e.canSee?player.x:e.lastSeenX,ty=e.canSee?player.y:e.lastSeenY,toward=Math.atan2(ty-e.y,tx-e.x);for(const direction of [e.flank,-e.flank])for(const distance of [.72,1.02,1.28]){const angle=toward+direction*Math.PI/2,px=e.x+Math.cos(angle)*distance,py=e.y+Math.sin(angle)*distance,ix=Math.floor(px),iy=Math.floor(py);if(openTacticalCell(ix,iy)&&lineOfSight(px,py,tx,ty,GROUND_HEIGHT)){e.flank=direction;return[ix+.5,iy+.5];}}return[e.x,e.y];
@@ -1849,14 +1867,14 @@ let accountCheckPending=true;
         else if(e.combatState==='engage'){const strafe=spec.strafe??.38;mx=-dy/dist*e.flank*strafe;my=dx/dist*e.flank*strafe;targetSpeed=spec.speed*diff.enemySpeed*.72;}
         targetSpeed*=rage;
         for(const other of state.enemies){if(other===e||other.dead)continue;const sx=e.x-other.x,sy=e.y-other.y,sd=Math.hypot(sx,sy);if(sd>0&&sd<spec.radius+ENEMY_TYPES[other.type].radius+.22){mx+=sx/sd*.72;my+=sy/sd*.72;}}
-        const desiredVx=mx*targetSpeed,desiredVy=my*targetSpeed,accel=spec.accel??5.4;e.vx+=(desiredVx-e.vx)*Math.min(1,dt*accel);e.vy+=(desiredVy-e.vy)*Math.min(1,dt*accel);const nx=e.x+e.vx*dt,ny=e.y+e.vy*dt,blockedX=!canMoveEnemy(e,nx,e.y,spec.radius),blockedY=!canMoveEnemy(e,e.x,ny,spec.radius);
+        const intentLength=Math.hypot(mx,my);if(intentLength>1){mx/=intentLength;my/=intentLength;}const desiredVx=mx*targetSpeed,desiredVy=my*targetSpeed,accel=spec.accel??5.4;e.vx+=(desiredVx-e.vx)*Math.min(1,dt*accel);e.vy+=(desiredVy-e.vy)*Math.min(1,dt*accel);const nx=e.x+e.vx*dt,ny=e.y+e.vy*dt,blockedX=!canMoveEnemy(e,nx,e.y,spec.radius),blockedY=!canMoveEnemy(e,e.x,ny,spec.radius);
         if(e.grounded&&e.jumpCooldown<=0&&targetSpeed>1.1&&((blockedX||blockedY)||((e.combatState==='flank'||e.dodgeTimer>0)&&Math.random()<dt*.28))){e.vz=spec.body==='heavy'?3.75:4.35;e.grounded=false;e.jumpCooldown=1.8+Math.random()*2.2;}
         if(!blockedX)e.x=nx;else e.vx*=e.grounded?-.18:.72;if(!blockedY)e.y=ny;else e.vy*=e.grounded?-.18:.72;
         const enemyFloor=stairHeight(e.x,e.y)??GROUND_HEIGHT;if(!e.grounded){e.vz-=8.9*dt;e.z+=e.vz*dt;if(e.z<=enemyFloor){e.z=enemyFloor;e.vz=0;e.grounded=true;e.landingSquash=1;}}else e.z+=(enemyFloor-e.z)*Math.min(1,dt*12);
         const movement=Math.hypot(e.vx,e.vy),moved=Math.hypot(e.x-e.lastMoveX,e.y-e.lastMoveY);if(targetSpeed>.25&&moved<.004)e.stuckTimer+=dt;else e.stuckTimer=Math.max(0,e.stuckTimer-dt*2);e.lastMoveX=e.x;e.lastMoveY=e.y;if(e.stuckTimer>.6){if(e.grounded&&e.jumpCooldown<=0){e.vz=4.35;e.grounded=false;e.jumpCooldown=2;}e.stuckTimer=0;e.flank*=-1;e.path=[];e.pathTimer=0;e.decisionTimer=0;e.vx*=.2;e.vy*=.2;}
         const desiredFacing=canSee&&e.combatState!=='retreat'?Math.atan2(dy,dx):movement>.08?Math.atan2(e.vy,e.vx):e.facing,turnDelta=normAngle(desiredFacing-e.facing),turnRate=(spec.turn??4.6)*(e.suppression>.5?.72:1);e.facing=normAngle(e.facing+Math.max(-turnRate*dt,Math.min(turnRate*dt,turnDelta)));e.anim+=dt*(1.4+movement*5.8);
         if(dist<(spec.meleeRange??.76)&&e.meleeCooldown<=0&&lineOfSight(e.x,e.y,player.x,player.y,player.z)){damagePlayer(spec.damage*(spec.meleeMult??.7)*diff.enemyDamage);e.meleeCooldown=spec.meleeRate??1.15;state.threatPulse=.35;}
-        else if(canSee&&dist<11&&e.grounded&&e.reactionTimer<=0&&e.reloadTimer<=0&&e.fireCooldown<=0&&e.combatState!=='cover'&&Math.abs(normAngle(Math.atan2(dy,dx)-e.facing))<.18&&lineOfSight(e.x,e.y,player.x,player.y,Math.max(GROUND_HEIGHT,player.z))){
+        else if(canSee&&dist<11&&!state.enemies.some(other=>{if(other===e||other.dead)return false;const along=((other.x-e.x)*dx+(other.y-e.y)*dy)/(dist*dist);return along>.08&&along<.92&&Math.abs((other.x-e.x)*dy-(other.y-e.y)*dx)/dist<ENEMY_TYPES[other.type].radius+.12;})&&e.grounded&&e.reactionTimer<=0&&e.reloadTimer<=0&&e.fireCooldown<=0&&e.combatState!=='cover'&&Math.abs(normAngle(Math.atan2(dy,dx)-e.facing))<.18&&lineOfSight(e.x,e.y,player.x,player.y,Math.max(GROUND_HEIGHT,player.z))){
           const reloadTime=(spec.reloadTime??1.45)+Math.random()*.4;
           if(e.rounds<=0){e.reloadTimer=reloadTime;e.combatState='reload';e.tacticalTarget=findCoverPoint(e);e.path=[];}
           else{enemyShoot(e,dist);e.rounds--;e.burstShots--;if(e.burstShots<=0){e.burstShots=spec.burstFixed||2+((Math.random()*3)|0);e.fireCooldown=.55+Math.random()*.72;}else e.fireCooldown=1/(spec.fireRate*(e.elite?1.25:1)*(e.rageFire||1))*(.64+Math.random()*.22);if(e.rounds<=0){e.reloadTimer=reloadTime;e.combatState='reload';e.tacticalTarget=findCoverPoint(e);e.path=[];}}
@@ -2721,6 +2739,7 @@ let accountCheckPending=true;
     document.querySelectorAll('[data-time]').forEach(btn=>btn.addEventListener('click',()=>setMissionTime(btn.dataset.time)));
     // Operation cards for the ops screen.
     OPERATIONS.forEach((op,index)=>{
+      if(op.id==='black-friday')return; // Dedicated mission arena, never a difficulty or generic objective choice.
       const button=document.createElement('button');
       button.type='button';
       button.className='op-card'+(index===0?' active':'');
@@ -2864,8 +2883,8 @@ let accountCheckPending=true;
         threeFrame.nightVision=state.mode==='playing'&&state.nightVision;threeFrame.viewMode=state.viewMode;threeFrame.civilians=state.civilians;threeFrame.gunShop=state.gunShop;
         return threeFrame;
       },
-      ready:(options={})=>{state.threeReady=!options.fallback;if(state.threeReady)document.body.classList.add('three-ready');else document.body.classList.add('three-fallback');},
-      fail:(error)=>{state.threeReady=false;const screen=$('webglErrorScreen'),text=$('webglErrorText');if(text&&error)text.textContent=`The 3D renderer could not start (${String(error.message||error).slice(0,140)}). Update your browser or enable hardware acceleration to continue.`;screen?.classList.remove('hidden');}
+      ready:(options={})=>{state.threeReady=!options.fallback;if(state.threeReady){document.body.classList.add('three-ready');resolveWorldReady?.();}else document.body.classList.add('three-fallback');},
+      fail:(error)=>{state.threeReady=false;$('deployButton').disabled=false;const screen=$('webglErrorScreen'),text=$('webglErrorText');if(text&&error)text.textContent=`The 3D renderer could not start (${String(error.message||error).slice(0,140)}). Update your browser or enable hardware acceleration to continue.`;screen?.classList.remove('hidden');}
     };
     const webglProbe=document.createElement('canvas');
     let webgl2Available=false;try{webgl2Available=!!webglProbe.getContext('webgl2');}catch{}
@@ -2874,6 +2893,7 @@ let accountCheckPending=true;
     else window.__NEON_3D__.fail(new Error('WebGL2 context unavailable'));
     if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
     let preferredTime='day',preferredAutoLock=true,preferredGore=true,preferredOperation=0;try{preferredTime=localStorage.getItem('neon-breach-time')||'day';preferredAutoLock=localStorage.getItem('neon-breach-auto-lock')!=='off';preferredGore=localStorage.getItem('neon-breach-gore')!=='off';preferredOperation=Number(localStorage.getItem('neon-breach-operation')||0);}catch{}
+    if(new URLSearchParams(location.search).get('operation')==='black-friday')preferredOperation=OPERATIONS.findIndex(op=>op.id==='black-friday');
     // Join party via shared link ?party=CODE
     try{
       const partyParam=new URLSearchParams(location.search).get('party');

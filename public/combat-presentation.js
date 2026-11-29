@@ -215,6 +215,8 @@ function createHuman(type = 'specter', variant = 0, elite = false, commander = f
 
 function animateHuman(group, enemy, time) {
   const rig = group.userData.rig;
+  const pose=group.userData.smoothPose||(group.userData.smoothPose={time,rotations:new Map()});
+  const dt=Math.max(0,Math.min(.08,time-pose.time));pose.time=time;
   const speed = Math.hypot(enemy.vx || 0, enemy.vy || 0);
   const run = Math.min(1, speed / 1.55);
   const phase = enemy.anim || time * 8;
@@ -272,8 +274,15 @@ function animateHuman(group, enemy, time) {
     }
   }
   rig.torso.rotation.z = Math.sin(phase) * .035 * run;
-  rig.torso.rotation.x = run * .075+(enemy.hitFlash>0?(Math.random()-.5)*.16:0)+(shooting?-.08:0);
+  rig.torso.rotation.x = run * .075+(enemy.hitFlash>0?Math.sin(time*35+group.id)*Math.min(.12,enemy.hitFlash)*.7:0)+(shooting?-.08:0);
   rig.headPivot.rotation.y = Math.sin(time * .7 + enemy.x) * .045;
+  // Blend poses without delaying muzzle flashes or simulation hit detection.
+  const blend=1-Math.exp(-dt*(shooting?40:18));
+  for(const bone of [rig.body,rig.leftLeg,rig.rightLeg,rig.leftKnee,rig.rightKnee,rig.leftArm,rig.rightArm,rig.torso,rig.headPivot,rig.weapon]){
+    if(!bone)continue;const previous=pose.rotations.get(bone);
+    if(previous)for(const axis of ['x','y','z'])bone.rotation[axis]=previous[axis]+Math.atan2(Math.sin(bone.rotation[axis]-previous[axis]),Math.cos(bone.rotation[axis]-previous[axis]))*blend;
+    if(previous)previous.copy(bone.rotation);else pose.rotations.set(bone,bone.rotation.clone());
+  }
   const squash = Math.max(0, enemy.landingSquash || 0);
   group.scale.set(1 + squash * .09, 1 - squash * .12, 1 + squash * .09);
   // Cloak: drop opacity while active, restore base material state afterward.

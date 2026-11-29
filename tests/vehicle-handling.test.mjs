@@ -10,3 +10,7 @@ test('a vehicle at rest pivots only while the driver presses throttle or reverse
  const bus=car('bus'),taxi=car();drive(bus,1,1,false,false,.05);drive(taxi,1,1,false,false,.05);assert.ok(bus.dir<taxi.dir&&taxi.dir<stuck.dir,'bus pivots slowest');
  const reverse=car();drive(reverse,-1,1,false,false,.05);assert.ok(reverse.dir<0,'reversing pivots the other way');
 });
+
+test('steering at cruising speed remains consistent at 30 and 120 frames per second',()=>{
+ const simulate=fps=>{const c={...car(),speed:7.1};for(let i=0;i<fps;i++)drive(c,1,1,false,false,1/fps);return c;};const a=simulate(30),b=simulate(120);assert.ok(Math.abs(a.dir-b.dir)<.04);assert.ok(Math.abs(a.steer-b.steer)<.001);assert.equal(a.speed,b.speed);
+});

@@ -67,8 +67,10 @@ export class VehicleRadio {
     this.setState('stopped');
   }
   async start({inVehicle=false,playing=false,station='off',volume=.5,muted=false}={}){
+    if(inVehicle&&playing&&station===this.station?.id&&['playing','connecting','buffering'].includes(this.state)){this.setVolume(volume,muted);return;}
     this.stop();this.station=this.stations.find(item=>item.id===station);this.setVolume(volume,muted);
     if(!inVehicle||!playing)return;
+    if(station==='off'){this.setState('off');return;}
     if(!this.stations.length){this.setState('unconfigured');return;}
     if(!this.station){this.setState('off');return;}
     const generation=this.generation,media=this.media||(this.media=this.createMedia());media.preload='none';media.volume=this.volume;media.muted=this.muted;

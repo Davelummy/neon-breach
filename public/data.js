@@ -1,3 +1,5 @@
+import {BLACK_FRIDAY_OPERATION,BLACK_FRIDAY_RULES,blackFridayRect} from './black-friday-data.js';
+import {BLACK_FRIDAY_BUILDINGS} from './black-friday-layout.js';
 // World data: map layout, enemy roster, weapons, missions, spawn tables.
 // Pure data module — no DOM, no game-state imports. Consumed by game.js
 // and by the node:test suite.
@@ -38,6 +40,7 @@ export function separatedSpawn(point,occupied,minDistance=3){
   }return null;
 }
 export function arenaOperation(operation,arenaId){
+  if(operation.id==='black-friday')return {...operation,stages:operation.stages.map(s=>({...s}))};
   const regions=arenaId==='jabi-lake'?[[36,12],[12,12],[36,36],[12,36]]:arenaId==='millennium-park'?[[12,36],[12,12],[36,12],[36,36]]:[[36,12],[12,12],[12,36],[36,36]];
   const translate=(point,centre)=>nearestOpenPoint([point[0]-12+centre[0],point[1]-12+centre[1]]);
   return {...operation,stages:operation.stages.map((stage,index)=>{
@@ -48,12 +51,14 @@ export function arenaOperation(operation,arenaId){
   })};
 }
 let activeArenaId='city-gate';
+let activeOperationId=null;const blackFridayHeights=new Map();
+export function cellWallHeight(x,y){return activeOperationId==='black-friday'?(blackFridayHeights.get(`${Math.floor(x)},${Math.floor(y)}`)||WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0):(WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0);}
 // Vehicles can ram light cover aside; knocked covers stop colliding until the next deployment.
-export function coverAt(x,y){return ARENA_COVERS[activeArenaId].find(c=>!c.knocked&&Math.abs(x-c.x)<=c.w/2&&Math.abs(y-c.y)<=c.d/2);}
+export function coverAt(x,y){if(activeOperationId==='black-friday')return undefined;return ARENA_COVERS[activeArenaId].find(c=>!c.knocked&&Math.abs(x-c.x)<=c.w/2&&Math.abs(y-c.y)<=c.d/2);}
 export function resetKnockedCovers(){for(const covers of Object.values(ARENA_COVERS))for(const cover of covers)delete cover.knocked;}
 export function supportHeight(x,y,brokenGlass=new Set()){
   const ix=Math.floor(x),iy=Math.floor(y),type=map[iy]?.[ix];
-  const wall=ix>0&&iy>0&&ix<MAP_W-1&&iy<MAP_H-1&&type&&type!==4?WALL_HEIGHTS[type]:0;
+  const wall=ix>0&&iy>0&&ix<MAP_W-1&&iy<MAP_H-1&&type&&type!==4?cellWallHeight(x,y):0;
   return GROUND_HEIGHT+Math.max(wall||0,coverAt(x,y)?.height||0);
 }
 const VEHICLE_BOUNDS=Object.freeze({bus:Object.freeze({halfLength:1.7,halfWidth:.7,height:1.9}),tricycle:Object.freeze({halfLength:.72,halfWidth:.38,height:1.55}),taxi:Object.freeze({halfLength:.98,halfWidth:.46,height:1.15})});
@@ -166,6 +171,7 @@ const BOSS_ABILITIES = new Set(['shockwave','cloak','slam']);
 // forceTime: lock day/night for the op · vehicleStage: auto-stage car near player
 // sight*: AI sight range · noiseMult: gunfire alert · pistolNightBonus: damage mult
 const OP_RULES = {
+  'black-friday':BLACK_FRIDAY_RULES,
   'first-strike': {
     forceTime: null, sightDay: 13.2, sightNight: 9.1, noiseMult: 1, stealth: false,
     pistolNightBonus: 1, vehicleStage: -1, nightVision: false,
@@ -255,6 +261,8 @@ const MISSIONS = [
 // Squad entries are [enemyType, x, y, options?]. All coordinates are validated
 // against the map by tests/data.test.mjs.
 const OPERATIONS = [
+  // Keep existing operation indexes stable for saves and leaderboards.
+
   {
     id:'first-strike', name:'FIRST STRIKE', short:'FS',
     purpose:'Recover the stolen evacuation routes so Abuja district residents can leave safely. Secure the uplink, stop Voss and get the intelligence out.',
@@ -366,6 +374,8 @@ const OPERATIONS = [
   }
 ];
 
+OPERATIONS.push(BLACK_FRIDAY_OPERATION);
+
 const MISSION_CONDITIONS = {
   day: { label:'DAYLIGHT', clock:'13:40', condition:'HIGH VISIBILITY', brief:'Clear sightlines, warm sunlight and longer combat range.' },
   night: { label:'NIGHT OPS', clock:'02:15', condition:'LOW-LIGHT INFILTRATION', brief:'Deeper shadows, neon navigation and tighter detection range.' }
@@ -386,12 +396,18 @@ wallRect(8,3,1,4,2); wallRect(15,3,1,4,2); wallRect(8,17,1,4,2); wallRect(15,17,
 map[9][5]=0; map[14][18]=0; map[4][8]=0; map[19][15]=0;
 
 function restoreMapBase() {
-  activeArenaId='city-gate';
+  activeArenaId='city-gate';activeOperationId=null;blackFridayHeights.clear();
   for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) map[y][x] = MAP_BASE[y][x];
 }
 
 function applyOperationLayout(opId,arenaId='city-gate') {
   restoreMapBase();
+  if(opId==='black-friday'){
+    activeOperationId=opId;
+    for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++)map[y][x]=0;
+    for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);for(let y=1;y<47;y++)for(let x=1;x<47;x++)if(x+.5>r.x-r.w/2&&x+.5<r.x+r.w/2&&y+.5>r.y-r.d/2&&y+.5<r.y+r.d/2){map[y][x]=2;blackFridayHeights.set(`${x},${y}`,Math.max(blackFridayHeights.get(`${x},${y}`)||0,r.h));}}
+    return;
+  }
   activeArenaId=ARENAS.some(a=>a.id===arenaId)?arenaId:'city-gate';
   for(let y=10;y<=13;y++)for(let x=10;x<=13;x++)map[y][x]=0;
   if(arenaId==='millennium-park'){

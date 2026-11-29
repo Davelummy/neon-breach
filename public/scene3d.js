@@ -1,3 +1,4 @@
+import {createBlackFridayDistrict} from './black-friday-scene.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {createCombatModels,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
 import {createVehicleFactory,animateVehicle} from './vehicle-presentation.js';
@@ -345,10 +346,14 @@ const lowCullables = [];
     if (object.isMesh) lowCullables.push(cacheWorldCullRecord(object, worldPosition));
   });
 }
+let blackFridayDistrict=null;
 let renderedLayout=-1,worldCullingActive=false;
 function syncWorldLayout(frame){
   if(renderedLayout===frame.layoutVersion)return;renderedLayout=frame.layoutVersion;
   shadowDirty=true;
+  const blackFriday=frame.opId==='black-friday';worldRoot.visible=!blackFriday;if(blackFriday&&!blackFridayDistrict){blackFridayDistrict=createBlackFridayDistrict(THREE);scene.add(blackFridayDistrict);}if(blackFridayDistrict)blackFridayDistrict.visible=blackFriday;
+  terminal.position.set(blackFriday?33.3:5.35,.72,blackFriday?19.95:4.45);
+  window.__NEON_CITY__.environment=blackFriday?'black-friday':'shared-district';
   rebuildWalls();
   lowCullables.length=0;worldRoot.updateMatrixWorld(true);const position=new THREE.Vector3();worldRoot.traverse(object=>{if(object.isMesh)lowCullables.push(cacheWorldCullRecord(object,position));});
   for(const [id,group] of arenaLandmarks)group.visible=id===frame.arenaId;
@@ -366,11 +371,11 @@ terminalBase.position.y=.39;
 const terminalScreen = mesh(new THREE.PlaneGeometry(.42,.28),new THREE.MeshStandardMaterial({color:0x31f5db,emissive:0x31f5db,emissiveIntensity:3.2,roughness:.2}),false,false);
 terminalScreen.position.set(0,.64,-.215);terminalScreen.rotation.x=-.16;
 const terminalLight = new THREE.PointLight(0x31f5db,2.5,3,2);terminalLight.position.set(0,.78,0);
-terminal.add(terminalBase,terminalScreen,terminalLight);terminal.position.set(5.35,.72,4.45);worldRoot.add(terminal);
+terminal.add(terminalBase,terminalScreen,terminalLight);terminal.position.set(5.35,.72,4.45);scene.add(terminal);
 
 const extractionPad = new THREE.Group();
 for(const [radius,color] of [[1.35,0xffbb55],[.92,0x31f5db]]){const ring=mesh(new THREE.TorusGeometry(radius,.035,8,40),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:3}),false,false);ring.rotation.x=Math.PI/2;ring.position.y=.025;extractionPad.add(ring);}
-const extractionBeam=mesh(new THREE.CylinderGeometry(.34,.62,4.5,18,1,true),new THREE.MeshBasicMaterial({color:0xffbb55,transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false}),false,false);extractionBeam.position.y=2.25;extractionPad.add(extractionBeam);extractionPad.position.set(11.5,0,2.5);worldRoot.add(extractionPad);
+const extractionBeam=mesh(new THREE.CylinderGeometry(.34,.62,4.5,18,1,true),new THREE.MeshBasicMaterial({color:0xffbb55,transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false}),false,false);extractionBeam.position.y=2.25;extractionPad.add(extractionBeam);extractionPad.position.set(11.5,0,2.5);scene.add(extractionPad);
 
 const objectiveMarker = new THREE.Group();
 const markerRing=mesh(new THREE.TorusGeometry(.28,.035,8,28),new THREE.MeshStandardMaterial({color:0xffbb55,emissive:0xffbb55,emissiveIntensity:4}),false,false);markerRing.rotation.x=Math.PI/2;
@@ -384,7 +389,7 @@ const localPlayerWeapons=new Map([[0,localPlayerModel.userData.rig.weapon]]);let
 const localPlayerPose={x:0,hp:100,maxHp:100,vx:0,vy:0,grounded:true,combatState:'hold',reloadTimer:0,muzzleFlash:0};
 const civilianModels=new Map(),civilianSkin=mat(0x784c32,.95,0),civilianShoes=mat(0x282727,.95,0),civilianClothes=[0xc59663,0x4d7682,0x82774d,0xb7b8a0].map(c=>mat(c,.95,0));
 const civilianBodyGeometry=new THREE.BoxGeometry(.32,.58,.19),civilianHeadGeometry=new THREE.SphereGeometry(.115,8,6),civilianLimbGeometry=new THREE.BoxGeometry(.09,.52,.1);
-const shopRoot=new THREE.Group();worldRoot.add(shopRoot);let shopPosition='';
+const shopRoot=new THREE.Group();scene.add(shopRoot);let shopPosition='';
 const shopCanvas=document.createElement('canvas');shopCanvas.width=512;shopCanvas.height=128;const shopContext=shopCanvas.getContext('2d');shopContext.fillStyle='#172c29';shopContext.fillRect(0,0,512,128);shopContext.fillStyle='#edcc80';shopContext.font='bold 38px system-ui';shopContext.textAlign='center';shopContext.fillText('DISTRICT ARMORY',256,55);shopContext.font='23px system-ui';shopContext.fillText('EARNED CREDITS · EQUIPMENT',256,98);
 const shopTexture=new THREE.CanvasTexture(shopCanvas);shopTexture.colorSpace=THREE.SRGBColorSpace;
 const shopSign=mesh(new THREE.BoxGeometry(2.2,.55,.08),new THREE.MeshBasicMaterial({map:shopTexture}));shopSign.position.y=2.05;shopRoot.add(shopSign);
@@ -726,11 +731,12 @@ function syncParticles(frame) {
 let lastEnvKey = '';
 function updateEnvironment(frame) {
   const nvg = !!frame.nightVision && frame.mode === 'playing';
-  const envKey = `${frame.timeOfDay}|${nvg ? 'nvg' : 'std'}`;
+  const envKey = `${frame.timeOfDay}|${nvg ? 'nvg' : 'std'}|${frame.opId==='black-friday'?'bf':'base'}`;
   if (lastEnvKey === envKey) return;
   lastEnvKey = envKey;
   currentPalette=nvg?'nvg':frame.timeOfDay==='day'?'day':'night';
-  const palette=skyPalettes[currentPalette],uniforms=skyMaterial.uniforms;
+  const dawn=frame.opId==='black-friday'&&currentPalette==='day';
+  const palette=dawn?{...skyPalettes.day,top:0x7796b1,horizon:0xe7c89e,bottom:0x827464,disc:0xffce89}:skyPalettes[currentPalette],uniforms=skyMaterial.uniforms;
   uniforms.topColor.value.setHex(palette.top);uniforms.horizonColor.value.setHex(palette.horizon);
   uniforms.bottomColor.value.setHex(palette.bottom);uniforms.discColor.value.setHex(palette.disc);uniforms.haze.value=palette.haze;
   shadowDirty=true;
@@ -816,7 +822,7 @@ function updateCamera(frame) {
   const roll = (source.roll || 0) + Math.sin(t * 38) * shake * .028;
   camera.rotation.z = THREE.MathUtils.clamp(roll, -.12, .12);
   const degrees = THREE.MathUtils.radToDeg(frame.fov || Math.PI / 3);
-  if (Math.abs(camera.fov - degrees) > .03) { camera.fov = degrees; camera.updateProjectionMatrix(); }
+  if (Math.abs(camera.fov - degrees) > .03) { camera.fov += (degrees-camera.fov)*(1-Math.exp(-cameraDt*(vehicleIndex>=0?14:22))); camera.updateProjectionMatrix(); }
   const inVehicle = frame.player.carIndex >= 0;
   fpWeaponRoot.visible = frame.mode === 'playing' && !inVehicle;
   if (!fpWeaponRoot.visible) {
@@ -851,7 +857,7 @@ function updateCamera(frame) {
   const slide = active.userData.slide;
   if (slide) {
     const kickZ = frame.muzzle > .05 ? .04 + frame.muzzle * .06 : 0;
-    slide.position.z = THREE.MathUtils.lerp(slide.position.z, (frame.player.weaponIndex === 2 ? .02 : .08) + kickZ, .55);
+    slide.position.z = THREE.MathUtils.lerp(slide.position.z, (frame.player.weaponIndex === 2 ? .02 : .08) + kickZ, 1-Math.exp(-cameraDt*48));
   }
   const muzzleOn = frame.muzzle > .05;
   muzzleFlash.visible = muzzleOn;
@@ -889,6 +895,7 @@ function cullLowWorld(frame) {
 const accountGate=document.getElementById('accountGate');
 function animate() {
   if(document.getElementById('weaponPreviewDialog')?.open)return;
+  if(!document.getElementById('menuRoot')?.classList.contains('hidden'))return; // Only the arena preview renders while an opaque menu is open.
   if(document.body.classList.contains('multiplayer-active'))return;
   // The opaque signup dialog fully covers the world; keep authentication responsive.
   if(accountGate&&!accountGate.classList.contains('hidden'))return;

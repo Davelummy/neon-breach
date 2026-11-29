@@ -1,0 +1,16 @@
+// A fourth campaign operation; combat, vehicles, progression and controls use the shared engine.
+export const BLACK_FRIDAY_OPERATION={
+ id:'black-friday',name:'BLACK FRIDAY',short:'BF',environment:'black-friday',
+ purpose:'A hostile cell has seized the department-store district. Secure the evacuation manifest, disable their roadblock relays, stop the commander and extract by vehicle.',
+ tagline:'Breach the storefront. Recover the manifest. Break the blockade.',
+ debriefVictory:'The manifest is secure, the roadblocks are offline, and the district command cell has been dismantled.',
+ debriefComms:'Black Friday is complete. The evacuation route is open.',
+ stages:[
+ {code:'APPROACH',type:'reach',title:'MAIN STREET',objective:'REACH THE DEPARTMENT STORE ENTRANCE',target:[33.3,21],radius:1.5,range:25,comms:'Advance along Main Street. The department store is beyond the red awning. Use parked vehicles and street corners as cover.',squad:[['wraith',28,21],['specter',39,22],['wraith',24,17]]},
+ {code:'MANIFEST',type:'defend',title:'THE SHOPPING LIST',objective:'HOLD THE STOREFRONT WHILE THE MANIFEST DOWNLOADS',target:[33.3,21],radius:2.5,hold:24,comms:'Manifest link established. Hold the storefront. Their patrols are moving down the cross streets.',squad:[['specter',39,24],['wraith',24,18]],reinforcements:[{at:17,squad:[['stalker',24,28],['wraith',42,24]]},{at:8,squad:[['warden',24,16],['specter',40,25]]}]},
+ {code:'GRIDLOCK',type:'destroy',title:'CLEAR THE BLOCKADE',objective:'DESTROY THE THREE ROADBLOCK RELAYS',target:[24,24],range:25,nodes:[{x:20,y:22,hp:100},{x:24,y:30,hp:100},{x:40,y:24,hp:100}],comms:'Three roadside relays control their lockdown. Destroy the marked units to open the evacuation corridor.',squad:[['warden',20,24],['raven',24,32],['specter',41,24]]},
+ {code:'HVT',type:'hvt',title:'THE FLOOR MANAGER',objective:'ELIMINATE THE DISTRICT COMMANDER',target:[24,12],comms:'Their commander is holding the north intersection. Expect armored escorts and reinforcements.',confirmComms:'Commander down. Take a vehicle and drive south to extraction.',squad:[['titan',24,12,{elite:true,commander:true}],['warden',24,16],['specter',21,24]],boss:{phases:[{at:.66,announce:'COMMANDER // LOCKDOWN',sub:'ARMORED ESCORTS INBOUND',ability:'shockwave',speedMult:1.15,summon:[['wraith',24,8],['specter',24,20]]},{at:.33,announce:'COMMANDER // LAST CALL',sub:'BREAK THE BLOCKADE',ability:'slam',speedMult:1.35,fireMult:1.25,summon:[['stalker',24,8]]}]}},
+ {code:'EXTRACT',type:'extract',title:'CLOSING TIME',objective:'TAKE A VEHICLE AND DRIVE TO SOUTH EXTRACTION',target:[24,33],beacon:[24,43],armObjective:'DRIVE SOUTH TO THE EXTRACTION BEACON',armAnnounce:'SOUTH CORRIDOR // EXTRACTION',armComms:'Vehicle secured. Follow the south boulevard to the beacon.',comms:'The manifest is secure. Take any intact vehicle and drive south.',squad:[['wraith',24,38],['specter',24,40]]}
+ ]};
+export const BLACK_FRIDAY_RULES={forceTime:null,sightDay:13.2,sightNight:9.1,noiseMult:1,pistolNightBonus:1,stealth:false,vehicleStage:4,nightVision:false,layoutPatches:{open:[],wall:[]}};
+export function blackFridayRect(o){return {x:24+o.p[0]*.32,y:24+o.p[2]*.32,w:o.s[0]*.32,d:o.s[2]*.32,h:o.s[1]*.32};}

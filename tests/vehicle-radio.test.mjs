@@ -88,3 +88,7 @@ test('directory failures are bounded and HTML responses are never accepted',asyn
   let calls=0;const fetcher=async()=>{calls++;return {ok:true,headers:new Headers({'content-type':'text/html'}),json:async()=>{throw Error('must not parse');}};};
   assert.deepEqual(await discoverStations({fetcher}),[]);assert.equal(calls,3);
 });
+
+test('reselecting the active station updates volume without reconnecting or resetting buffering deadlines',async()=>{
+ const {radio,media}=fixture();await radio.start(options);const generation=radio.generation;media[0].emit('playing');await radio.start({...options,volume:.15});assert.equal(radio.generation,generation);assert.equal(media[0].src,station.url);assert.equal(media[0].volume,.15);assert.equal(radio.status().state,'playing');media[0].emit('waiting');const deadline=radio.deadline;await radio.start(options);assert.equal(radio.deadline,deadline);assert.equal(media.length,1);radio.stop();
+});
