@@ -4,7 +4,7 @@ import {BLACK_FRIDAY_BUILDINGS} from './black-friday-layout.js';
 // Pure data module — no DOM, no game-state imports. Consumed by game.js
 // and by the node:test suite.
 
-const MAP_W = 48, MAP_H = 48;
+let MAP_W = 48, MAP_H = 48;
 const GROUND_HEIGHT = .5;
 const WALL_HEIGHTS = {1:1.35,2:2.1,3:1.62,4:1.9,5:3,6:.65,7:.22,8:.35};
 
@@ -397,15 +397,15 @@ map[9][5]=0; map[14][18]=0; map[4][8]=0; map[19][15]=0;
 
 function restoreMapBase() {
   activeArenaId='city-gate';activeOperationId=null;blackFridayHeights.clear();
-  for (let y = 0; y < MAP_H; y++) for (let x = 0; x < MAP_W; x++) map[y][x] = MAP_BASE[y][x];
+  MAP_W=48;MAP_H=48;map.splice(0,map.length,...MAP_BASE.map(row=>row.slice()));
 }
 
 function applyOperationLayout(opId,arenaId='city-gate') {
   restoreMapBase();
   if(opId==='black-friday'){
-    activeOperationId=opId;
+    activeOperationId=opId;MAP_W=96;MAP_H=48;map.splice(0,map.length,...Array.from({length:MAP_H},(_,y)=>Array.from({length:MAP_W},(_,x)=>x===0||y===0||x===MAP_W-1||y===MAP_H-1?1:0)));
     for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++)map[y][x]=0;
-    for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);for(let y=1;y<47;y++)for(let x=1;x<47;x++)if(x+.5>r.x-r.w/2&&x+.5<r.x+r.w/2&&y+.5>r.y-r.d/2&&y+.5<r.y+r.d/2){map[y][x]=2;blackFridayHeights.set(`${x},${y}`,Math.max(blackFridayHeights.get(`${x},${y}`)||0,r.h));}}
+    for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++)if(x+.5>r.x-r.w/2&&x+.5<r.x+r.w/2&&y+.5>r.y-r.d/2&&y+.5<r.y+r.d/2){map[y][x]=2;blackFridayHeights.set(`${x},${y}`,Math.max(blackFridayHeights.get(`${x},${y}`)||0,r.h));}}
     return;
   }
   activeArenaId=ARENAS.some(a=>a.id===arenaId)?arenaId:'city-gate';
@@ -458,9 +458,9 @@ const MAP_BASE=map.map(row=>row.slice());
 // selection. This helper is synchronous; no room retains shared mutable cells.
 export function snapshotArena(arenaId){
   if(!ARENAS.some(a=>a.id===arenaId))throw Error('Unsupported arena.');
-  const savedMap=map.map(row=>row.slice()),savedArena=activeArenaId;
+  const savedMap=map.map(row=>row.slice()),savedArena=activeArenaId,savedWidth=MAP_W,savedHeight=MAP_H,savedOperation=activeOperationId,savedHeights=[...blackFridayHeights];
   try{applyOperationLayout('first-strike',arenaId);return {map:map.map(row=>row.slice()),covers:ARENA_COVERS[arenaId].map(c=>({...c})),arena:arenaId};}
-  finally{for(let y=0;y<map.length;y++)map[y].splice(0,map[y].length,...savedMap[y]);activeArenaId=savedArena;}
+  finally{map.splice(0,map.length,...savedMap);MAP_W=savedWidth;MAP_H=savedHeight;activeArenaId=savedArena;activeOperationId=savedOperation;blackFridayHeights.clear();for(const [k,v]of savedHeights)blackFridayHeights.set(k,v);}
 }
 
 export { MAP_W, MAP_H, GROUND_HEIGHT, WALL_HEIGHTS, DIFFICULTIES, ENEMY_TYPES, WEAPONS, PERKS,

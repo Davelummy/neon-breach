@@ -359,7 +359,7 @@ function syncWorldLayout(frame){
   for(const [id,group] of arenaLandmarks)group.visible=id===frame.arenaId;
   for(const [id,group] of arenaCoverGroups)group.visible=id===frame.arenaId;
   groundArena(frame.arenaId);
-  updateRoads();
+  if(blackFriday){roadTiles.count=0;roadLines.count=0;}else updateRoads();
   window.__NEON_CITY__.roadTiles=roadTiles.count;
   window.__NEON_CITY__.arena=frame.arenaId;window.__NEON_CITY__.layoutVersion=frame.layoutVersion;
 }

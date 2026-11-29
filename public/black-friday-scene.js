@@ -8,17 +8,17 @@ export function createBlackFridayDistrict(THREE,{onLoad}={}){
  const asphalt=surface('asphalt_02',8),paving=surface('concrete_pavement',8),brick=surface('red_brick_03',2),darkBrick=surface('brick_wall_02',2),plaster=surface('plastered_wall_04',2);
  const plain=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8});const curb=plain(0xb7b2a3),trim=plain(0xd9c9aa),red=plain(0x7b171c),metal=plain(0x3d3931),glass=new THREE.MeshStandardMaterial({color:0x263f50,metalness:.6,roughness:.22});
  const box=(x,y,z,w,h,d,m)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=h>.5;o.receiveShadow=true;root.add(o);return o;};
- box(24,-.1,24,52,.15,52,paving);box(24,-.005,24,48,.035,4.8,asphalt);box(24,-.004,24,4.8,.035,48,asphalt);
- for(const z of [21.5,26.5])box(24,.045,z,48,.09,.16,curb);for(const x of [21.5,26.5])box(x,.045,24,.16,.09,48,curb);
- for(const [x,z,turn] of [[24,.7,0],[24,47.3,0],[.7,24,1],[47.3,24,1]]){box(x,.45,z,turn?.2:3.8,.3,turn?3.8:.2,red);for(const d of [-1.3,1.3])box(x+(turn?0:d),.2,z+(turn?d:0),.12,.5,.12,metal);}
+ box(48,-.1,24,100,.15,52,paving);box(48,-.005,24,96,.035,4.8,asphalt);box(24,-.004,24,4.8,.035,48,asphalt);
+ for(const z of [21.5,26.5])box(48,.045,z,96,.09,.16,curb);for(const x of [21.5,26.5])box(x,.045,24,.16,.09,48,curb);
+ for(const [x,z,turn] of [[24,.7,0],[24,47.3,0],[.7,24,1],[95.3,24,1]]){box(x,.45,z,turn?.2:3.8,.3,turn?3.8:.2,red);for(const d of [-1.3,1.3])box(x+(turn?0:d),.2,z+(turn?d:0),.12,.5,.12,metal);}
  // Visible sealed perimeter matches the physical boundary cells.
- for(const [x,z,w,d] of [[24,.5,48,1],[24,47.5,48,1],[.5,24,1,48],[47.5,24,1,48]])box(x,1.5,z,w,3,d,curb);
+ for(const [x,z,w,d] of [[48,.5,96,1],[48,47.5,96,1],[.5,24,1,48],[95.5,24,1,48]])box(x,1.5,z,w,3,d,curb);
  // Open outer loop and broad connecting boulevards for sustained driving.
- for(const z of [5,42])box(24,.014,z,44,.035,5,asphalt);
- for(const x of [3.5,44.5])box(x,.014,24,4,.035,41,asphalt);
+ for(const z of [5,42])box(48,.014,z,92,.035,5,asphalt);
+ for(const x of [3.5,44.5,72,92.5])box(x,.014,24,4,.035,41,asphalt);
  const line=plain(0xe4c87c);for(let a=2;a<47;a+=2.8){if(Math.abs(a-24)<3)continue;box(a,.022,24,1.5,.015,.055,line);box(24,.023,a,.055,.015,1.5,line);}
  const panePoints=[];let i=0;
- for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);if(r.x+r.w/2<0||r.x-r.w/2>48||r.y+r.d/2<0||r.y-r.d/2>48)continue;
+ for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);if(r.x+r.w/2<0||r.x-r.w/2>96||r.y+r.d/2<0||r.y-r.d/2>48)continue;
   const store=o.name==='Store';box(r.x,r.h/2,r.y,r.w,r.h,r.d,store?plaster:(i++%2?brick:darkBrick));box(r.x,r.h+.08,r.y,r.w+.15,.16,r.d+.15,trim);
   for(let x=r.x-r.w/2+.5;x<r.x+r.w/2-.3;x+=.9)for(let h=store?2.8:1.4;h<r.h-.4;h+=1.1){panePoints.push([x,h,r.y+r.d/2+.018,0]);panePoints.push([x,h,r.y-r.d/2-.018,Math.PI]);}
   for(let z=r.y-r.d/2+.5;z<r.y+r.d/2-.3;z+=.9)for(let h=1.4;h<r.h-.4;h+=1.1){panePoints.push([r.x-r.w/2-.018,h,z,-Math.PI/2]);panePoints.push([r.x+r.w/2+.018,h,z,Math.PI/2]);}

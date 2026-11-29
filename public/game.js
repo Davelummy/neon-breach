@@ -141,7 +141,7 @@ let accountCheckPending=true;
     function renderVisualWeapons(){
       const choices={state:i=>weaponCardState(i,i===selectedLoadout),action:i=>({label:i===selectedLoadout?'Selected':weaponUnlocked(i)?'Select loadout':'Locked',disabled:i===selectedLoadout||!weaponUnlocked(i)}),onAction:selectStartingWeapon};
       const detailed={...choices,progress:weaponUnlockProgress};
-      renderWeaponCards($('loadoutCards'),WEAPONS,{...detailed,compact:true});renderWeaponCards($('arsenalCards'),WEAPONS,{...detailed,compact:true});renderWeaponCards($('homeLoadoutCards'),WEAPONS,detailed);
+      renderWeaponCards($('loadoutCards'),WEAPONS,{...detailed,compact:true,simple:true});renderWeaponCards($('arsenalCards'),WEAPONS,{...detailed,compact:true,simple:true});renderWeaponCards($('homeLoadoutCards'),WEAPONS,{...detailed,simple:true});
       const wallet=$('loadoutWallet');if(wallet){const credits=readWallet(interfaceStorage,accountUser()?.id).credits;wallet.innerHTML='';const a=document.createElement('span'),b=document.createElement('span');a.append('Earned credits ',Object.assign(document.createElement('b'),{textContent:credits.toLocaleString()}));b.textContent=`${career.kills.toLocaleString()} career elimination${career.kills===1?'':'s'}`;wallet.append(a,b);}
     }
     function renderGunShop(){const wallet=readWallet(interfaceStorage,accountUser()?.id);$('shopBalance').textContent=`${wallet.credits} earned credits · 20 per hostile eliminated · saved on this device`;
@@ -420,7 +420,7 @@ let accountCheckPending=true;
       const blackFriday=op.id==='black-friday';
       if($('arenaSelect'))$('arenaSelect').value=blackFriday?'black-friday':state.arenaId;
       if($('operationChoices'))$('operationChoices').hidden=blackFriday;
-      if($('arenaDescription'))$('arenaDescription').textContent=blackFriday?'Black Friday · Philadelphia department-store district. A dedicated five-stage mission through the storefront, blockade and extraction route.':ARENAS.find(a=>a.id===state.arenaId)?.description||'';
+      if($('arenaDescription'))$('arenaDescription').textContent=blackFriday?'Black Friday · Philadelphia department-store district. Twice the original arena footprint, with an eastern district and a connected driving loop.':ARENAS.find(a=>a.id===state.arenaId)?.description||'';
       const deploy=$('deployButton');if(deploy)deploy.textContent=`Start ${op.name}`;
       const brief=$('operationTagline');if(brief)brief.textContent=op.tagline;
       const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name} · ${op.name}`;
@@ -1135,6 +1135,7 @@ let accountCheckPending=true;
       resetTouchInputs();for(const key of Object.keys(input))input[key]=typeof input[key]==='number'?0:false;moveAxis.x=moveAxis.y=controllerAxis.x=controllerAxis.y=0;
       input.fire=input.shiftFire=input.pointerFire=input.aim=input.jump=false;
       releaseDragLook();document.exitPointerLock?.();
+      $('modalScreen').classList.remove('debrief','mission-won');$('campaignViewOptions').hidden=false;$('quitButton').textContent='Main menu';
       $('modalEyebrow').textContent='PAUSED';$('modalTitle').textContent='Paused';
       $('modalText').textContent=campaignCloud.active?.persisted?'Position and world saved on this device. Resume here or choose Continue after returning.':'Local saving is unavailable. Keep this tab open to preserve this run.';
       const stage=missionStages()[state.missionStage];$('pausedMission').hidden=!stage;$('pausedMission').open=false;
@@ -1143,7 +1144,7 @@ let accountCheckPending=true;
       for(const id of ['shareScoreButton','downloadScoreButton','resultPublishStatus'])$(id)?.classList.add('hidden');
       $('resumeButton').textContent='Resume';$('quitButton').classList.remove('hidden');
       $('modalScreen').classList.remove('hidden');$('touchControls').classList.add('hidden');
-      menuFocusIndex=0;requestAnimationFrame(()=>refreshMenuFocus(true));
+      menuFocusIndex=0;requestAnimationFrame(()=>{$('menuRoot').scrollTop=0;refreshMenuFocus(false);});
     }
     function resumeGame(){ if(state.mode!=='paused')return;state.mode='playing';startGameplayRadio();$('modalScreen').classList.add('hidden');clearMenuFocus();if(coarsePointer)$('touchControls').classList.remove('hidden');else{pointerWanted=true;requestLock();showMessage('WASD move · click to look');}state.lastTime=performance.now(); }
     function returnToTitle(){
@@ -1165,6 +1166,7 @@ let accountCheckPending=true;
       audio?.say(victory?'victory':'game-over',true);
       state.mode=victory?'victory':'gameover';player.alive=false;state.finisherCam=null;input.fire=input.shiftFire=input.pointerFire=input.aim=input.jump=false;document.exitPointerLock?.();$('touchControls').classList.add('hidden');updateNightVision();
       const op=currentOp();
+      $('modalScreen').classList.add('debrief');$('modalScreen').classList.toggle('mission-won',victory);$('campaignViewOptions').hidden=true;$('quitButton').textContent='Choose mission';
       $('modalEyebrow').textContent=victory?'MISSION COMPLETE':'KIA';$('modalTitle').textContent=victory?`${op.name}`:'Failed';
       const accuracyRatio=player.shots?player.hits/player.shots:0,accuracy=Math.round(accuracyRatio*100),minutes=Math.floor(state.totalTime/60),seconds=Math.floor(state.totalTime%60);
       let finalScore=player.score;
@@ -1186,7 +1188,7 @@ let accountCheckPending=true;
       }catch{}
       const medalText=medals.length?` Medals: ${medals.map(m=>m.name).join(', ')}.`:'';
       const failNudge=!victory?(state.familyMode?' Try again — Family mode keeps you in the fight.':' Tip: switch to Recruit or turn on Family mode in Settings.'):'';
-      $('modalText').textContent=victory?`${op.debriefVictory} Extracted in ${minutes}:${String(seconds).padStart(2,'0')}.${isBest?' New personal best!':''}${medalText}`:`${getCallsign()} was lost during ${missionStages()[state.missionStage]?.title||op.name}.${isBest?' Still a new personal best on the board.':''}${medalText}${failNudge}`;
+      $('modalText').textContent=victory?`${op.debriefVictory}${isBest?' New personal best!':''}`:`${getCallsign()} was lost during ${missionStages()[state.missionStage]?.title||op.name}.${isBest?' Still a new personal best on the board.':''}${medalText}${failNudge}`;
       const grade=gradeRun({victory,accuracy,shots:player.shots,health:player.health,totalTime:state.totalTime,kills:player.kills,medals:medals.length});$('resultScore').textContent=finalScore.toLocaleString();$('resultKills').textContent=player.kills;$('resultAccuracy').textContent=player.shots?`${accuracy}%`:'—';$('resultTime').textContent=`${minutes}:${String(seconds).padStart(2,'0')}`;$('resultGrade').textContent=grade;
       const medalRow=$('resultMedals');if(medalRow){medalRow.textContent=medals.length?medals.map(m=>m.name).join(' · '):'NO MEDALS';medalRow.parentElement?.classList.toggle('hidden',false);}
       $('resultGrid').classList.remove('hidden');$('resumeButton').textContent='Play again';$('quitButton').classList.remove('hidden');
@@ -2754,7 +2756,7 @@ let accountCheckPending=true;
     $('deployButton')?.addEventListener('click',()=>startGame());
     $('continueButton')?.addEventListener('click',()=>campaignCloud.active&&startGame(campaignCloud.active));
     $('resumeButton')?.addEventListener('click',()=>state.mode==='paused'?resumeGame():startGame());
-    $('quitButton')?.addEventListener('click',returnToTitle);
+    $('quitButton')?.addEventListener('click',()=>{const debrief=state.mode==='victory'||state.mode==='gameover';returnToTitle();if(debrief)showMenuScreen('screenOps');});
     $('dailyButton')?.addEventListener('click',()=>{if(state.daily)clearDaily();else engageDaily();});
     $('inviteButton')?.addEventListener('click',()=>{playUiClick('confirm');shareInvite();});
     $('shareInviteButton')?.addEventListener('click',()=>{playUiClick('confirm');shareInvite();});
@@ -2879,7 +2881,7 @@ let accountCheckPending=true;
         threeFrame.camera=getRenderCamera();state.camera=threeFrame.camera;
         threeFrame.player=player;threeFrame.enemies=state.enemies;threeFrame.cars=state.cars;threeFrame.corpses=state.corpses;threeFrame.bloodDecals=state.bloodDecals;threeFrame.brokenGlass=state.brokenGlass;threeFrame.projectiles=state.projectiles;threeFrame.pickups=state.pickups;threeFrame.particles=state.particles;threeFrame.tracers=state.tracers;threeFrame.muzzle=state.muzzle;threeFrame.melee=state.melee;threeFrame.screenShake=state.screenShake;threeFrame.fov=viewFov();threeFrame.missionStage=state.missionStage;threeFrame.missionProgress=state.missionProgress;threeFrame.objectiveTarget=state.objectiveTarget;threeFrame.wavePhase=state.wavePhase;threeFrame.gore=state.gore;threeFrame.commander=state.commander;threeFrame.destroyNodes=state.destroyNodes;threeFrame.finisherCam=state.finisherCam;
         threeFrame.opId=currentOp()?.id||null;
-        threeFrame.arenaId=state.arenaId;threeFrame.layoutVersion=state.layoutVersion;
+        window.__NEON_3D__.world.MAP_W=MAP_W;window.__NEON_3D__.world.MAP_H=MAP_H;threeFrame.arenaId=state.arenaId;threeFrame.layoutVersion=state.layoutVersion;
         threeFrame.nightVision=state.mode==='playing'&&state.nightVision;threeFrame.viewMode=state.viewMode;threeFrame.civilians=state.civilians;threeFrame.gunShop=state.gunShop;
         return threeFrame;
       },

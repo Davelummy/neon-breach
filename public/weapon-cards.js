@@ -28,7 +28,10 @@ function statRows(w,weapons){
  }
  return list;
 }
-export function renderWeaponCards(container,weapons,{state=()=>({label:'Available'}),action=()=>null,onAction=()=>{},progress=()=>null,compact=false}={}){
+export function renderWeaponCards(container,weapons,{state=()=>({label:'Available'}),action=()=>null,onAction=()=>{},progress=()=>null,compact=false,simple=false}={}){
+ if(!container)return;
+ if(simple){container.replaceChildren();container.className='simple-loadout';weapons.forEach((w,i)=>{const current=state(i),command=action(i),button=document.createElement('button');button.type='button';button.className='loadout-choice';button.dataset.weaponIndex=String(i);button.disabled=!!command?.disabled&&command?.label!=='Selected';button.setAttribute('aria-pressed',String(command?.label==='Selected'));const image=document.createElement('img');image.src=weaponThumbnail(w);image.alt='';image.width=220;image.height=62;button.append(image);const title=document.createElement('b'),detail=document.createElement('span'),status=document.createElement('small');title.textContent=w.name;detail.textContent=`${weaponFacts(w).role} · ${w.mag} rounds`;status.textContent=command?.label==='Selected'?'✓ Equipped':button.disabled?(progress(i)?.text||current.label):'Equip';button.append(title,detail,status);button.onclick=()=>{onAction(i);container.querySelector(`[data-weapon-index="${i}"]`)?.focus({preventScroll:true});};container.append(button);});return;}
+
  if(!container)return;container.classList.add('weapon-card-grid');container.classList.toggle('weapon-card-strip',compact);container.replaceChildren();
  weapons.forEach((w,i)=>{
   const current=state(i),card=document.createElement('article');card.className='weapon-card';card.dataset.weaponIndex=String(i);card.classList.toggle('is-selected',!!current.selected);card.classList.toggle('is-locked',!!current.locked);

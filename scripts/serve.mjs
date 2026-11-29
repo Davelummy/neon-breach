@@ -1,3 +1,4 @@
+import {readFile,writeFile,mkdir,chmod,unlink} from 'node:fs/promises';
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join } from 'node:path';
@@ -27,7 +28,7 @@ const root = join(
 );
 const port = Number(process.env.PORT || 4173);
 const DEV_SW_KILL_SWITCH = `self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key)))).then(() => self.registration.unregister()).then(() => self.clients.matchAll({ type: 'window' })).then(clients => clients.forEach(client => client.navigate(client.url)))));
+self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.map(key => caches.delete(key)))).then(() => self.registration.unregister())));
 `;
 // Bind all interfaces by default so family/friends on LAN can join.
 const host = process.env.HOST || '0.0.0.0';
@@ -81,23 +82,24 @@ function boardFile(party) {
   return join(dataDir, party ? `leaderboard-party-${encodeURIComponent(party)}.json` : 'leaderboard.json');
 }
 
-function loadBoard(party) {
+async function loadBoard(party) {
   try {
     ensureDataDir();
     const path = boardFile(party);
     if (!existsSync(path)) return [];
-    const raw = JSON.parse(readFileSync(path, 'utf8'));
+    const raw = JSON.parse(await readFile(path, 'utf8'));
     return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
   }
 }
 
-function saveBoard(party, entries) {
+async function saveBoard(party, entries) {
   ensureDataDir();
-  writeFileSync(boardFile(party), JSON.stringify(entries, null, 0), 'utf8');
+  await writeFile(boardFile(party), JSON.stringify(entries, null, 0), 'utf8');
 }
 
+let boardWriteQueue=Promise.resolve();
 async function handleLeaderboard(request, response, url) {
   if (request.method === 'OPTIONS') {
     response.writeHead(204, {
@@ -115,7 +117,7 @@ async function handleLeaderboard(request, response, url) {
       opRaw === null || opRaw === '' || opRaw === 'all' ? null : Math.floor(Number(opRaw));
     const period = url.searchParams.get('period') || 'all';
     const difficulty = url.searchParams.get('difficulty');
-    const board = periodBoardKeys(party, period).flatMap(loadBoard);
+    const board = (await Promise.all(periodBoardKeys(party, period).map(loadBoard))).flat();
     const entries = rankBoard(board, {
       operation: Number.isFinite(operation) ? operation : null, period, difficulty
     });
@@ -141,10 +143,12 @@ async function handleLeaderboard(request, response, url) {
     const validated = validateScoreEntry(body);
     if (!validated.ok) return json(response, 400, { error: validated.error });
     const entry = { ...validated.entry, at: Date.now() };
-    const board = upsertEntry(loadBoard(entry.party), entry);
-    saveBoard(entry.party, board);
+    const previousWrite=boardWriteQueue;let releaseWrite;boardWriteQueue=new Promise(resolve=>{releaseWrite=resolve;});await previousWrite;
+    try {
+    const board = upsertEntry(await loadBoard(entry.party), entry);
+    await saveBoard(entry.party, board);
     const dailyKey = periodBoardKeys(entry.party, 'daily', entry.at)[0];
-    saveBoard(dailyKey, upsertEntry(loadBoard(dailyKey), entry));
+    await saveBoard(dailyKey, upsertEntry(await loadBoard(dailyKey), entry));
     // Rank on the unfiltered board the client renders (matches Netlify function).
     const ranked = rankBoard(board, { operation: null });
     const mine = ranked.find(
@@ -158,6 +162,7 @@ async function handleLeaderboard(request, response, url) {
       entries: ranked,
       party: entry.party || null
     });
+    }finally{releaseWrite();}
   }
 
   return json(response, 405, { error: 'Method not allowed.' });
@@ -167,19 +172,18 @@ async function handleLeaderboard(request, response, url) {
 const communityDir = join(dataDir, 'community');
 const localCommunityStore = {
   async delete(key) {
-    const { unlinkSync } = await import('node:fs');
-    try { unlinkSync(join(communityDir, encodeURIComponent(key))); }
+    try { await unlink(join(communityDir, encodeURIComponent(key))); }
     catch (error) { if (error.code !== 'ENOENT') throw error; }
   },
   async get(key) {
-    try { return JSON.parse(readFileSync(join(communityDir, encodeURIComponent(key)), 'utf8')); }
+    try { return JSON.parse(await readFile(join(communityDir, encodeURIComponent(key)), 'utf8')); }
     catch (error) { if (error.code === 'ENOENT') return null; throw error; }
   },
   async setJSON(key, value, options = {}) {
-    mkdirSync(communityDir, { recursive: true,mode:0o700 });
-    chmodSync(communityDir,0o700);
+    await mkdir(communityDir, { recursive: true,mode:0o700 });
+    await chmod(communityDir,0o700);
     try {
-      writeFileSync(join(communityDir, encodeURIComponent(key)), JSON.stringify(value), { flag: options.onlyIfNew ? 'wx' : 'w',mode:0o600 });
+      await writeFile(join(communityDir, encodeURIComponent(key)), JSON.stringify(value), { flag: options.onlyIfNew ? 'wx' : 'w',mode:0o600 });
       return { modified: true };
     } catch (error) { if (error.code === 'EEXIST') return { modified: false }; throw error; }
   },
