@@ -63,6 +63,12 @@ export function supportHeight(x,y,brokenGlass=new Set()){
 }
 const VEHICLE_BOUNDS=Object.freeze({bus:Object.freeze({halfLength:1.7,halfWidth:.7,height:1.9}),tricycle:Object.freeze({halfLength:.72,halfWidth:.38,height:1.55}),taxi:Object.freeze({halfLength:.98,halfWidth:.46,height:1.15})});
 export function vehicleBounds(car){return VEHICLE_BOUNDS[car.kind]||VEHICLE_BOUNDS.taxi;}
+// Roof support uses a smaller oriented footprint than the body collision box.
+export function vehicleRoofHeight(car,x,y){
+ if(car.destroyed)return null;
+ const dx=x-car.x,dy=y-car.y,c=Math.cos(car.dir),s=Math.sin(car.dir),b=vehicleBounds(car),roofLength=b.halfLength*(car.kind==='bus'?.92:.68),roofWidth=b.halfWidth*.9;
+ return Math.abs(dx*c+dy*s)<=roofLength&&Math.abs(-dx*s+dy*c)<=roofWidth?GROUND_HEIGHT+b.height:null;
+}
 export function vehicleDistance(car,x,y){
   const dx=x-car.x,dy=y-car.y,c=Math.cos(car.dir),s=Math.sin(car.dir),{halfLength,halfWidth}=vehicleBounds(car);
   return Math.hypot(Math.max(0,Math.abs(dx*c+dy*s)-halfLength),Math.max(0,Math.abs(-dx*s+dy*c)-halfWidth));

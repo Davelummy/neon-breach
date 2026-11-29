@@ -5,7 +5,7 @@ import { fetchJson, startCommunity, publishResult, resultUrl, downloadScorecard 
 import {accountUser,isGuest,initializeAccounts,showAccountGate} from './accounts.js';
 import {drawCombatRadar,selectConnectedGamepad} from './combat-interface.js';
 import { MAP_W, MAP_H, GROUND_HEIGHT, WALL_HEIGHTS, DIFFICULTIES, ENEMY_TYPES, WEAPONS, PERKS,
-  cellWallHeight, CAR_SPAWNS, WAVE_TABLE, MISSIONS, OPERATIONS, MISSION_CONDITIONS, spawns, map, STAIR_ZONES,
+  vehicleRoofHeight, cellWallHeight, CAR_SPAWNS, WAVE_TABLE, MISSIONS, OPERATIONS, MISSION_CONDITIONS, spawns, map, STAIR_ZONES,
   OP_RULES, MEDAL_DEFS, dailyModifier, evaluateMedals, applyOperationLayout, collectSupply, missionInstruction, missionTactic, ARENAS, WORLD_COVERS, ARENA_COVERS, coverAt, resetKnockedCovers, supportHeight, vehicleDistance, vehicleBounds, arenaOperation, DISTRICT_SPAWNS, separatedSpawn } from '/data.js';
 import { AudioSystem } from '/audio.js';
 import { requestLandscape, initializeInterface } from '/mobile-controls.js';
@@ -319,8 +319,8 @@ let accountCheckPending=true;
     function canMove(x,y,r=.22) { return !isWall(x-r,y-r)&&!isWall(x+r,y-r)&&!isWall(x-r,y+r)&&!isWall(x+r,y+r); }
     function carBlocked(x,y,r=.24,ignore=-1){return state.cars.some((car,index)=>index!==ignore&&vehicleDistance(car,x,y)<r);}
     function blocksAt(x,y,z){const ix=Math.floor(x),iy=Math.floor(y);if(ix<=0||iy<=0||ix>=MAP_W-1||iy>=MAP_H-1)return true;const cover=coverAt(x,y);if(cover&&z-GROUND_HEIGHT<cover.height-.025)return true;const type=map[iy][ix];if(!solidCell(ix,iy))return false;return z-GROUND_HEIGHT<(cellWallHeight(ix,iy)||1)-.025;}
-    function canMovePlayer(x,y,r=.24) { return !blocksAt(x-r,y-r,player.z)&&!blocksAt(x+r,y-r,player.z)&&!blocksAt(x-r,y+r,player.z)&&!blocksAt(x+r,y+r,player.z)&&(player.z>1.12||!carBlocked(x,y,r)); }
-    function canMoveEnemy(e,x,y,r){return !blocksAt(x-r,y-r,e.z)&&!blocksAt(x+r,y-r,e.z)&&!blocksAt(x-r,y+r,e.z)&&!blocksAt(x+r,y+r,e.z)&&!carBlocked(x,y,r);}
+    function canMovePlayer(x,y,r=.24) { return !blocksAt(x-r,y-r,player.z)&&!blocksAt(x+r,y-r,player.z)&&!blocksAt(x-r,y+r,player.z)&&!blocksAt(x+r,y+r,player.z)&&!state.cars.some(car=>vehicleDistance(car,x,y)<r&&player.z-GROUND_HEIGHT<vehicleBounds(car).height-.025); }
+    function canMoveEnemy(e,x,y,r){return !blocksAt(x-r,y-r,e.z)&&!blocksAt(x+r,y-r,e.z)&&!blocksAt(x-r,y+r,e.z)&&!blocksAt(x+r,y+r,e.z)&&!state.cars.some(car=>vehicleDistance(car,x,y)<r&&e.z-GROUND_HEIGHT<vehicleBounds(car).height-.025);}
     // Ramming: at driving speed, light cover (barriers, crates) in the vehicle's footprint is knocked aside
     // instead of acting as a wall. Creeping into it still stops you, so cover stays useful on foot.
     const RAM_SPEED=1.6;
@@ -339,7 +339,7 @@ let accountCheckPending=true;
     // does not make the overlap worse, so it can always drive itself free.
     function canMoveVehicle(x,y,index){if(isWall(x,y))return false;const blocked=vehicleBlockCount(x,y,index);if(!blocked)return true;const car=state.cars[index],here=vehicleBlockCount(car.x,car.y,index);return here>0&&blocked<=here&&(x!==car.x||y!==car.y);}
     function stairHeight(x,y){if(currentOp()?.id==='black-friday')return null;for(const stair of STAIR_ZONES)if(x>=stair.x1&&x<=stair.x2&&y>=stair.y1&&y<=stair.y2){let t=(y-stair.y1)/(stair.y2-stair.y1);if(stair.reverse)t=1-t;return GROUND_HEIGHT+t*.82;}return null;}
-    function surfaceHeight(x,y) { const stair=stairHeight(x,y);if(stair!==null)return stair;return supportHeight(x,y,state.brokenGlass); }
+    function surfaceHeight(x,y) { const stair=stairHeight(x,y);let height=stair??supportHeight(x,y,state.brokenGlass);for(const car of state.cars){const roof=vehicleRoofHeight(car,x,y);if(roof!==null)height=Math.max(height,roof);}return height; }
     function normAngle(a) { while(a>Math.PI)a-=TAU; while(a<-Math.PI)a+=TAU; return a; }
 
     function castRay(angle, ox=player.x, oy=player.y, maxDistance=40, rayHeight=GROUND_HEIGHT) {
@@ -1638,7 +1638,7 @@ let accountCheckPending=true;
     function startJump(){
       if(state.mode!=='playing')return;
       if(state.daily?.rules?.noJet){if(player.carIndex<0&&player.grounded){player.vz=2.55;player.grounded=false;showMessage('DEAD THRUSTERS // JUMP ONLY');}return;}
-      if(player.carIndex<0&&player.grounded){player.vz=3.45;player.grounded=false;audio?.footstep(true);showMessage('JET ASSIST ONLINE // HOLD SPACE TO CLIMB');}
+      if(player.carIndex<0&&player.grounded){player.vz=4.8;player.grounded=false;audio?.footstep(true);showMessage('JET ASSIST ONLINE // HOLD SPACE TO CLIMB');}
     }
 
     function reload(automatic=false){
