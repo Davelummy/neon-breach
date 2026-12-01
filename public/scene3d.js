@@ -825,7 +825,7 @@ function updateCamera(frame) {
   const degrees = THREE.MathUtils.radToDeg(frame.fov || Math.PI / 3);
   if (Math.abs(camera.fov - degrees) > .03) { camera.fov += (degrees-camera.fov)*(1-Math.exp(-cameraDt*(vehicleIndex>=0?14:22))); camera.updateProjectionMatrix(); }
   const inVehicle = frame.player.carIndex >= 0;
-  fpWeaponRoot.visible = frame.mode === 'playing' && !inVehicle;
+  fpWeaponRoot.visible = frame.mode === 'playing' && !inVehicle && !(bridge.world.weapons[frame.player.weaponIndex]?.id==='dmr'&&frame.player.ads>.6);
   if (!fpWeaponRoot.visible) {
     muzzleFlash.visible = false;
     muzzleBloom.visible = false;

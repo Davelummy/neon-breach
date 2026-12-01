@@ -195,6 +195,20 @@
     #scopeOverlay { position: absolute; inset: 0; opacity: 0; transition: opacity .16s; background: radial-gradient(circle at 50% 50%, transparent 0 21%, rgba(1,4,7,.1) 21.4%, rgba(1,4,7,.82) 50%, rgba(0,0,0,.96) 72%); }
     #scopeOverlay::before { content: ""; position: absolute; left: 50%; top: 50%; width: min(47vh,47vw); aspect-ratio: 1; transform: translate(-50%,-50%); border: 1px solid rgba(49,245,219,.32); border-radius: 50%; box-shadow: inset 0 0 38px rgba(49,245,219,.08), 0 0 22px rgba(0,0,0,.65); }
     #zoomReadout { position: absolute; left: 50%; top: calc(50% + min(25vh,25vw)); transform: translateX(-50%); color: var(--cyan); font: 800 8px/1 ui-monospace, monospace; letter-spacing: .2em; }
+    /* Precision optic: a large clear lens, etched reticle and an opaque outer housing. */
+    #scopeOverlay { pointer-events:none; }
+    #precisionLens { display:none; }
+    #scopeOverlay[data-optic="precision"] { background:none; }
+    #scopeOverlay[data-optic="precision"]::before { display:none; }
+    #scopeOverlay[data-optic="precision"] #precisionLens { display:block;position:absolute;left:50%;top:50%;width:84vmin;height:84vmin;transform:translate(-50%,-50%);border-radius:50%;border:5px solid #10191c;box-sizing:border-box;box-shadow:0 0 0 2px #4a5555,0 0 0 7px #080e11,0 0 0 100vmax rgba(2,5,7,.96),inset 0 0 35px 10px rgba(0,8,10,.35);background:radial-gradient(circle,transparent 62%,rgba(6,20,22,.12) 84%,rgba(2,8,10,.5) 100%); }
+    #precisionLens svg { position:absolute;inset:0;width:100%;height:100%;overflow:visible; }
+    .scope-etch { fill:none;stroke:#101a19;stroke-width:1.5;vector-effect:non-scaling-stroke;filter:drop-shadow(0 0 1px rgba(245,255,242,.65)); }
+    .scope-fine { stroke-width:.8; }
+    .scope-dot { fill:#f3b75c;filter:drop-shadow(0 0 2px #231407); }
+    #scopeOverlay[data-optic="precision"] #zoomReadout { top:calc(50% + 30vmin);color:#d5dac9;font:600 clamp(9px,1.5vmin,12px)/1.4 ui-monospace,monospace;letter-spacing:.14em;white-space:nowrap;text-shadow:0 1px 3px #000; }
+    .scope-model { position:absolute;left:50%;top:18%;transform:translateX(-50%);color:#bcc4b5;font:600 clamp(8px,1.3vmin,11px)/1 ui-monospace,monospace;letter-spacing:.22em;text-shadow:0 1px 3px #000; }
+    body.precision-aim #lockModeBadge { opacity:0!important; }
+    body.precision-aim #targetReadout { top:calc(50% - 31vmin);font-size:9px; }
     #vehicleHud { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 7px 11px; color: var(--amber); border: 1px solid rgba(255,187,85,.4); background: rgba(2,6,9,.72); font: 900 8px/1 ui-monospace, monospace; letter-spacing: .16em; opacity: 0; transition: opacity .18s; }
     #targetReadout { position: absolute; left: 50%; top: calc(50% - min(27vh,27vw)); transform: translateX(-50%); min-width: 160px; color: var(--cyan); text-align: center; font: 800 8px/1.4 ui-monospace, monospace; letter-spacing: .16em; opacity: 0; transition: opacity .12s; }
     #lockModeBadge { position: absolute; left: 50%; top: calc(50% + min(28vh,28vw)); transform: translateX(-50%); padding: 5px 8px; color: var(--muted); border: 1px solid rgba(255,255,255,.12); background: rgba(2,7,11,.58); font: 900 7px/1 ui-monospace,monospace; letter-spacing: .16em; transition: .18s; }
@@ -974,7 +988,7 @@
       <div id="reloadTrack"><div id="reloadFill"></div></div>
       <div id="combatStatus">Ready</div>
     </div>
-    <div id="scopeOverlay"><span id="zoomReadout">2.0X OPTIC</span></div>
+    <div id="scopeOverlay"><div id="precisionLens" aria-hidden="true"><span class="scope-model">NX–7 / PRECISION OPTIC</span><svg viewBox="0 0 1000 1000" focusable="false"><g class="scope-etch"><path d="M0 500H310 M690 500H1000 M500 0V310 M500 690V1000" stroke-width="3"/><path class="scope-fine" d="M310 500H490 M510 500H690 M500 310V490 M500 510V690"/><path d="M350 490V510 M400 487V513 M450 492V508 M550 492V508 M600 487V513 M650 490V510 M490 350H510 M487 400H513 M492 450H508 M492 550H508 M487 600H513 M490 650H510"/><path class="scope-fine" d="M475 550H525 M460 600H540 M445 650H555 M430 700H570 M415 750H585"/><circle cx="500" cy="500" r="10" class="scope-fine"/></g><circle class="scope-dot" cx="500" cy="500" r="2.5"/></svg></div><span id="zoomReadout">2.0X OPTIC</span></div>
     <div id="targetReadout">NO TARGET LOCK</div>
     <div id="lockModeBadge">AIM ASSIST ON</div>
     <div id="takedownFlash"></div>
