@@ -108,7 +108,7 @@ function buildWorld(value){
   predicted=null;pending=[];
   if(!renderer){
     try{renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:false,powerPreference:'high-performance'});}catch{throw Error('WebGL2 could not start. Enable hardware acceleration or use a supported browser.');}
-    scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.05,65);camera.rotation.order='YXZ';scene.add(camera);
+    scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.05,100);camera.rotation.order='YXZ';scene.add(camera);
     renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
     hemiLight=new THREE.HemisphereLight(0xe8f6ff,0x2a3838,1.85);sunLight=new THREE.DirectionalLight(0xfff0d0,3.4);sunLight.position.set(8,18,4);scene.add(hemiLight,sunLight,new THREE.AmbientLight(0x607880,.35));
     actorRoot=new THREE.Group();scene.add(actorRoot);createTracers();

@@ -27,7 +27,7 @@ try{
   if(!sample.render.calls||!sample.render.triangles)throw Error('No active WebGL world');
   if(!baseline){const v=sample.visual;if(!v?.sky||v.palette!==(mode==='nvg'?'nvg':mode))throw Error(`Sky palette incorrect: ${JSON.stringify(v)}`);if(v.worldCalls<=0||v.worldTriangles<=2)throw Error('Post-processing hid missing world submissions');if(quality===0){if(v.realShadows||v.environment||!v.contactShadows||v.contactCount<1)throw Error('Low quality cost gates incorrect');}else if(!v.realShadows||!v.environment||v.contactShadows)throw Error('Higher quality lighting gates incorrect');if(v.environmentMaps>3)throw Error('Environment cache is unbounded');}
   await page.screenshot({path:`${folder}/${mode}-q${quality}.png`});results.push({quality,mode,...gpu,...sample});await writeFile(`${folder}/measurements.json`,JSON.stringify(results,null,2));console.log(`PASS ${label} ${mode} q${quality}: ${sample.medianFPS.toFixed(1)} FPS, ${sample.visual?.worldCalls??sample.render.calls} world calls`);
-  if(!baseline&&sample.visual.culling!==(quality===0))throw Error('Visibility budget did not follow active quality');
+  if(!baseline&&sample.visual.culling)throw Error('World geometry must stay visible at every quality');
  }
  if(!baseline&&!lowOnly&&!mobile){
   await page.evaluate(()=>window.__NEON_FX__.force(1));await new Promise(r=>setTimeout(r,600));

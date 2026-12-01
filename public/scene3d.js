@@ -3,7 +3,7 @@ import {createBlackFridayDistrict} from './black-friday-scene.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {createCombatModels,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
 import {createVehicleFactory,animateVehicle} from './vehicle-presentation.js';
-import { cacheWorldCullRecord, shouldRenderCullRecord, planWallBatches, renderPixelRatio, releasePrivateModel } from '/render-utils.js';
+import { planWallBatches, renderPixelRatio, releasePrivateModel } from '/render-utils.js';
 
 const bridge = window.__NEON_3D__;
 if (!bridge) throw new Error('NEON 3D bridge was not initialized.');
@@ -29,7 +29,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bb7bd);
 scene.fog = new THREE.FogExp2(0x819da3, .019);
 
-const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .025, 80);
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, .025, 160);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
 
@@ -339,16 +339,8 @@ for(const object of [roadTiles,roadLines]){object.userData.lowCullAlwaysVisible=
 const roadTransform=new THREE.Object3D();
 const roadColor=new THREE.Color();
 function updateRoads(){populateDistrictRoads({THREE,map:bridge.world.map,width:bridge.world.MAP_W,height:bridge.world.MAP_H,roadTiles,roadLines,roadTransform,roadColor});}
-const lowCullables = [];
-{
-  worldRoot.updateMatrixWorld(true);
-  const worldPosition = new THREE.Vector3();
-  worldRoot.traverse(object => {
-    if (object.isMesh) lowCullables.push(cacheWorldCullRecord(object, worldPosition));
-  });
-}
 let blackFridayDistrict=null,stadiumDistrict=null;
-let renderedLayout=-1,worldCullingActive=false;
+let renderedLayout=-1;
 function syncWorldLayout(frame){
   if(renderedLayout===frame.layoutVersion)return;renderedLayout=frame.layoutVersion;
   shadowDirty=true;
@@ -356,7 +348,6 @@ function syncWorldLayout(frame){
   terminal.position.set(stadium?48:blackFriday?33.3:5.35,.72,stadium?36:blackFriday?19.95:4.45);
   window.__NEON_CITY__.environment=stadium?'stadium':blackFriday?'black-friday':'shared-district';
   rebuildWalls();
-  lowCullables.length=0;worldRoot.updateMatrixWorld(true);const position=new THREE.Vector3();worldRoot.traverse(object=>{if(object.isMesh)lowCullables.push(cacheWorldCullRecord(object,position));});
   for(const [id,group] of arenaLandmarks)group.visible=id===frame.arenaId;
   for(const [id,group] of arenaCoverGroups)group.visible=id===frame.arenaId;
   groundArena(frame.arenaId);
@@ -768,7 +759,7 @@ function updateEnvironment(frame) {
   } else if (day) {
     scene.background.set(0xb0c8d0);
     scene.fog.color.set(0x9ab4bc);
-    scene.fog.density = .012;
+    scene.fog.density = .007;
     hemi.color.set(0xe8f6ff);
     hemi.groundColor.set(0x2a3838);
     sun.color.set(0xfff0d0);
@@ -781,7 +772,7 @@ function updateEnvironment(frame) {
     // Standard night (no NVG) — brighter than before so non-NVG ops stay playable.
     scene.background.set(0x101a24);
     scene.fog.color.set(0x1a2834);
-    scene.fog.density = .014;
+    scene.fog.density = .009;
     hemi.color.set(0x9ab4c4);
     hemi.groundColor.set(0x121a22);
     sun.color.set(0xa0b8d0);
@@ -887,20 +878,7 @@ function updateCamera(frame) {
 }
 
 function syncGlass(frame) {
-  if (fx.quality===0) return;
   for (const [key, object] of glassMeshes) object.visible = !frame.brokenGlass.has(key);
-}
-
-function cullLowWorld(frame) {
-  if(fx.quality!==0){
-    if(worldCullingActive)for(const record of lowCullables)record.object.visible=!record.object.userData.layoutHidden&&(!record.glassKey||!frame.brokenGlass.has(record.glassKey));
-    worldCullingActive=false;return;
-  }
-  worldCullingActive=true;
-  const x = frame.camera?.x ?? 12, y = frame.camera?.y ?? 12;
-  for (const record of lowCullables) {
-    record.object.visible = shouldRenderCullRecord(record, x, y, frame.brokenGlass);
-  }
 }
 
 const accountGate=document.getElementById('accountGate');
@@ -916,7 +894,6 @@ function animate() {
   updateCamera(frame);
   sky.position.copy(camera.position);
   updateSunShadow(frame);
-  cullLowWorld(frame);
   syncGlass(frame);
   syncEnemies(frame);
   syncCity(frame);
@@ -1059,7 +1036,7 @@ function tuneQuality() {
 window.__NEON_FX__ = { quality: () => fx.quality, frameMs: () => fx.ema, post: () => fx.quality >= 2,
   // Test/dev hook: pin a quality level (pass null to resume auto-scaling).
   force: level => { fx.forced = level === null ? null : Math.max(0, Math.min(2, level | 0)); if (fx.forced !== null) { fx.quality = fx.forced; applyQuality(); } } };
-window.__NEON_VISUAL__=()=>({culling:worldCullingActive,sky:sky.visible,palette:currentPalette,environment:!!scene.environment,environmentMaps:environmentMaps.size,realShadows:renderer.shadowMap.enabled,shadowSize:sun.shadow.mapSize.x,shadowTarget:sun.target.position.toArray(),shadowUpdates,contactShadows:contactShadows.visible,contactCount:contactShadows.count,worldCalls:worldRenderStats.calls,worldTriangles:worldRenderStats.triangles});
+window.__NEON_VISUAL__=()=>({culling:false,sky:sky.visible,palette:currentPalette,environment:!!scene.environment,environmentMaps:environmentMaps.size,realShadows:renderer.shadowMap.enabled,shadowSize:sun.shadow.mapSize.x,shadowTarget:sun.target.position.toArray(),shadowUpdates,contactShadows:contactShadows.visible,contactCount:contactShadows.count,worldCalls:worldRenderStats.calls,worldTriangles:worldRenderStats.triangles});
 window.__NEON_RENDER_STATS__ = () => ({ calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, points: renderer.info.render.points, lines: renderer.info.render.lines, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries,localPlayerVisible:localPlayerModel.visible,civilianCount:civilianModels.size,shopVisible:shopRoot.visible,wallCells:wallMeshes.size,wallBatches:[...wallBatches.values()].filter(o=>o.count>0).length });
 
 addEventListener('resize', () => {
