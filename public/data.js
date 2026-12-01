@@ -40,16 +40,88 @@ export function separatedSpawn(point,occupied,minDistance=3){
     if(occupied.every(e=>Math.hypot(e.x-x,e.y-y)>=minDistance))return[x,y];
   }return null;
 }
+const arenaStories = {
+  'city-gate': {
+    name:'The Closed Gate', purpose:'Voss has blocked a hospital convoy at City Gate. Recover his toll records and reopen the road.',
+    ending:'The hospital convoy is through. The toll records identify a courier waiting in Millennium Park.',
+    steps:[
+      ['reach','Find the convoy','Reach the checkpoint approach',[36.5,12.5],'The driver says paying vehicles are being waved through. Check the gate office.'],
+      ['interact','The toll records','Recover the toll records',[5.35,4.45],'The gate log proves Voss is selling passage. Take a copy.'],
+      ['interact','Open the crossing','Release the gate controls',[36.5,24.5],'I have the records. Release the controls so the hospital bus can cross.'],
+      ['defend','Clear passage','Protect the convoy crossing',[36.5,36.5],'The bus is moving. Keep the crossing clear until it gets out.']
+    ], transport:[[36.5,29.5],[36.5,44.5]]
+  },
+  'millennium-park': {
+    name:'The Missing Courier', purpose:'A courier carrying the toll ledger missed his handoff. Search the park before Aegis finds him.',
+    ending:'The rescue team has the courier. His ledger points to an Aegis departure at Jabi Lake.',
+    steps:[
+      ['interact','Missed handoff','Check the bag near the fountain',[12.5,9.5],'The meeting spot is empty. Check the abandoned bag.'],
+      ['interact','The shelter','Check the courier’s shelter',[5.5,6.5],'His radio log mentions a maintenance shelter. Check inside.'],
+      ['interact','The hidden ledger','Recover the ledger from the garden cache',[12.5,36.5],'The courier is hurt. He hid the ledger near the south gardens.'],
+      ['defend','Rescue beacon','Protect the courier until rescue arrives',[5.5,6.5],'The ledger is secure. Get back to the shelter and keep the rescue approach clear.']
+    ]
+  },
+  'jabi-lake': {
+    name:'Last Crossing', purpose:'Aegis is leaving through Jabi Lake. Its waterfront crew has the access keys for the remaining checkpoints.',
+    ending:'The remaining Abuja checkpoints are open. The evacuation route is back under civilian control.',
+    steps:[
+      ['reach','Watch the waterfront','Reach the waterfront lookout',[36.5,12.5],'The ledger puts the handoff at the waterfront. Look for the departure crew.'],
+      ['interact','The handoff','Read the departure manifest',[36.5,24.5],'The crew moved the keys to the southern exchange point. Check the manifest for its exact location.'],
+      ['defend','Intercept the exchange','Secure the waterfront exchange',[36.5,36.5],'The escort is coming back. Hold the exchange point while I isolate the access keys.'],
+      ['interact','Release the checkpoints','Unlock the evacuation routes',[43.5,36.5],'Use the keys at the waterfront control station. Every remaining checkpoint is tied to it.']
+    ]
+  },
+  'black-friday': {
+    name:'The Locked Doors', purpose:'An employee reports that shoppers are being held at the department store. Find the transfer manifest and open a rescue route.',
+    ending:'The rescue bus has cleared Main Street. The transfer manifest lists Memorial Stadium as the next holding site.',
+    steps:[
+      ['reach','The employee’s signal','Reach the storefront awning',[33.3,21],'The employee left the transfer records at the storefront. Follow the red awning.'],
+      ['interact','Transfer manifest','Recover the transfer manifest',[33.3,21],'The manifest names another holding site. Copy it before opening the release controls.'],
+      ['interact','Release the shoppers','Unlock the holding point',[24,30],'The shoppers can leave through Main Street once you release the doors.'],
+      ['destroy','Break the street lockdown','Disable the roadblock relays',[24,24],'The rescue bus needs Main Street clear. Disable the marked relays.'],
+      ['defend','Get them out','Protect the rescue bus',[72,42],'The bus is moving along the outer road. Keep the exit clear.']
+    ], transport:[[62,42],[90,42]]
+  },
+  stadium: {
+    name:'The Final Announcement', purpose:'Aegis is directing residents to Memorial Stadium on a false evacuation broadcast. Save the recorded orders, then get everyone out.',
+    ending:'The rescue bus is clear. Ada broadcasts the recovered orders over the stadium channel so residents know where to evacuate.',
+    steps:[
+      ['reach','South tunnel','Enter the stadium through the south tunnel',[48,49],'The recording will prove who ordered the false broadcast. Enter through the south tunnel.'],
+      ['interact','Recorded orders','Copy the broadcast recording',[48,36],'Copy the orders before you interrupt the signal.'],
+      ['destroy','Dead air','Disable the broadcast relays',[48,36],'We have the recording. Shut down the transmitters so nobody else follows the false instructions.'],
+      ['interact','Open the north gate','Release the north evacuation gate',[48,10],'Bring the north exit online. The rescue bus is waiting on the outer road.'],
+      ['defend','The last bus','Protect the rescue bus on the outer road',[75,7],'Cover the bus until it reaches the northeast exit.']
+    ], transport:[[65,7],[87,7]]
+  }
+};
+
+function applyArenaStory(operation, arenaId){
+  const story=arenaStories[operation.environment || arenaId];
+  if(!story)return operation;
+  const stages=story.steps.map(([type,title,objective,point,comms],index)=>{
+    const source=operation.stages[index];
+    const [x,y]=point;
+    const exactTarget=operation.environment || map[Math.floor(y)]?.[Math.floor(x)]===0;
+    const target=exactTarget?point:nearestOpenPoint(point)||point;
+    const nearbySquad=(points)=>points.map(([enemy,x,y])=>[enemy,...(nearestOpenPoint([x,y]) || target)]);
+    const stage={type, title, objective:objective.toUpperCase(), target, comms, code:source.code, radius:2.25};
+    if(type==='interact')stage.prop=/recover|copy|read|bag/i.test(objective)?'evidence':'terminal';
+    if(type==='destroy')return {...stage,nodes:source.nodes,squad:source.squad};
+    if(type==='defend'){
+      const transport=index===story.steps.length-1?story.transport:undefined;
+      return {...stage,radius:5.5,hold:20,transport,
+        squad:nearbySquad([['specter',target[0]+4,target[1]-6],['wraith',target[0]-6,target[1]+3]]),
+        reinforcements:[{at:11,squad:nearbySquad([['warden',target[0]+7,target[1]+2],['stalker',target[0]-4,target[1]-7]])}]};
+    }
+    if(type==='reach' || index===0)stage.squad=nearbySquad([['wraith',target[0]+4,target[1]-5]]);
+    return stage;
+  });
+  return {...operation,name:story.name,purpose:story.purpose,tagline:story.purpose,stages,
+    debriefVictory:story.ending,debriefComms:story.ending,story:true};
+}
+
 export function arenaOperation(operation,arenaId){
-  if(operation.environment)return {...operation,stages:operation.stages.map(s=>({...s}))};
-  const regions=arenaId==='jabi-lake'?[[36,12],[12,12],[36,36],[12,36]]:arenaId==='millennium-park'?[[12,36],[12,12],[36,12],[36,36]]:[[36,12],[12,12],[12,36],[36,36]];
-  const translate=(point,centre)=>nearestOpenPoint([point[0]-12+centre[0],point[1]-12+centre[1]]);
-  return {...operation,stages:operation.stages.map((stage,index)=>{
-    if(index===4)return {...stage,beacon:arenaId==='jabi-lake'?[43.5,36.5]:arenaId==='millennium-park'?[12.5,43.5]:[36.5,43.5],armObjective:'DRIVE TO THE DISTRICT EXTRACTION BEACON',armAnnounce:'FOLLOW THE AMBER MARKER',armComms:'Vehicle secured. Follow the amber marker along the wide district roads.',comms:'Secure a taxi and follow the marked district extraction route.'};
-    if(index===1)return stage; // Retain the stair/uplink mission's physical building.
-    const centre=regions[index],squad=entries=>entries?.map(([type,x,y,options])=>[type,...translate([x,y],centre),options]);
-    return {...stage,target:translate(stage.target,centre),nodes:stage.nodes?.map(node=>({...node,x:translate([node.x,node.y],centre)[0],y:translate([node.x,node.y],centre)[1]})),squad:squad(stage.squad),reinforcements:stage.reinforcements?.map(wave=>({...wave,squad:squad(wave.squad)})),boss:stage.boss?{...stage.boss,phases:stage.boss.phases?.map(phase=>({...phase,summon:squad(phase.summon)}))}:undefined};
-  })};
+  return applyArenaStory(operation,arenaId);
 }
 let activeArenaId='city-gate';
 let activeOperationId=null;const blackFridayHeights=new Map();
@@ -137,6 +209,8 @@ export function collectSupply(player, kind, weapon) {
 }
 
 export function missionInstruction(stage, distance, seconds=0, relays=0, inVehicle=false) {
+  if(stage.type==='interact')return distance<stage.radius?'Use the marked objective':'Approach the marked objective';
+  if(stage.transport)return distance<stage.radius?'Cover the rescue bus':'Return to the crossing';
   if(stage.type==='defend')return distance<(stage.radius||2.25)?`Stay in the marked zone · ${Math.ceil(seconds)}s remaining`:'Move into the marked zone to start the upload';
   if(stage.type==='destroy')return `Shoot the marked relay · ${relays} remaining`;
   if(stage.type==='hvt')return 'Find and defeat the commander · watch for reinforcements';
@@ -146,6 +220,8 @@ export function missionInstruction(stage, distance, seconds=0, relays=0, inVehic
 
 // Passive perks earned through career milestones and applied on deploy.
 export function missionTactic(stage){
+  if(stage.type==='interact')return 'Approach the marked object and use the interaction control.';
+  if(stage.transport)return 'Stay near the crossing until the bus reaches the exit.';
   if(stage.type==='defend')return 'Choose cover inside the upload zone. Watch road approaches; the transfer pauses when you leave.';
   if(stage.type==='destroy')return 'Locate each relay before exposing yourself. Aim from cover, then move to the next marked relay.';
   if(stage.type==='hvt')return 'Clear the escorts, watch the commander’s bursts, and reload behind cover. Reinforcements approach from district roads.';
@@ -165,7 +241,7 @@ const PERKS = [
 
 // Stage types the mission engine understands. Keep tests in sync.
 //   reach | defend | hvt | extract | destroy
-const STAGE_TYPES = ['reach','defend','hvt','extract','destroy'];
+const STAGE_TYPES = ['reach','interact','defend','hvt','extract','destroy'];
 
 // Boss phase ability verbs (fired once when HP crosses phase.at).
 // shockwave — knockback + damage near commander

@@ -416,16 +416,15 @@ let accountCheckPending=true;
 
     function setOperation(index,persist=true){
       const selected=OPERATIONS[index]?index:0,op=OPERATIONS[selected];state.operation=selected;state.activeOperation=null;
-      document.querySelectorAll('[data-operation]').forEach(button=>button.classList.toggle('active',Number(button.dataset.operation)===selected));
       const blackFriday=op.id==='black-friday',dedicated=!!op.environment;
       if($('arenaSelect'))$('arenaSelect').value=dedicated?op.id:state.arenaId;
-      if($('operationChoices'))$('operationChoices').hidden=dedicated;
       if($('arenaDescription'))$('arenaDescription').textContent=op.arenaDescription|| (blackFriday?'Black Friday · Philadelphia department-store district. Twice the original arena footprint, with an eastern district and a connected driving loop.':ARENAS.find(a=>a.id===state.arenaId)?.description||'');
-      const deploy=$('deployButton');if(deploy)deploy.textContent=`Start ${op.name}`;
-      const brief=$('operationTagline');if(brief)brief.textContent=op.tagline;
-      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.arenaName||(op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name)} · ${op.name}`;
-      const plan=$('missionPlan');if(plan){plan.replaceChildren();for(const [index,stage] of arenaOperation(op,state.arenaId).stages.entries()){const step=document.createElement('li'),title=document.createElement('strong'),advice=document.createElement('p');title.textContent=`${index+1}. ${stage.objective.toLowerCase()}${stage.type==='defend'?` · hold ${stage.hold}s`:''}`;advice.textContent=missionTactic(stage);step.append(title,advice);plan.append(step);}}
-      if($('missionPurpose'))$('missionPurpose').textContent=op.purpose||op.tagline;
+      const story=arenaOperation(op,state.arenaId);
+      const deploy=$('deployButton');if(deploy)deploy.textContent=`Start ${story.name}`;
+      const brief=$('operationTagline');if(brief)brief.textContent=story.purpose;
+      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.arenaName||(op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name)} · ${story.name}`;
+      const plan=$('missionPlan');if(plan){plan.replaceChildren();for(const [index,stage] of story.stages.entries()){const step=document.createElement('li'),title=document.createElement('strong'),advice=document.createElement('p');title.textContent=`${index+1}. ${stage.objective.toLowerCase()}${stage.type==='defend'?` · hold ${stage.hold}s`:''}`;advice.textContent=missionTactic(stage);step.append(title,advice);plan.append(step);}}
+      if($('missionPurpose'))$('missionPurpose').textContent=story.purpose;
       const rules=OP_RULES[op.id];
       if(rules?.forceTime){setMissionTime(rules.forceTime,false);document.querySelectorAll('[data-time]').forEach(btn=>{btn.disabled=true;btn.classList.toggle('active',btn.dataset.time===rules.forceTime);});}
       else document.querySelectorAll('[data-time]').forEach(btn=>{btn.disabled=false;});
@@ -658,7 +657,7 @@ let accountCheckPending=true;
       $('screenModeButton')?.addEventListener('click',switchScreenMode);
       $('portraitButton')?.addEventListener('click',()=>{$('rotatePrompt').classList.add('hidden');});
       $('touchMoreButton')?.addEventListener('click',()=>{const panel=$('touchExtras'),open=panel.hidden;panel.hidden=!open;$('touchMoreButton').setAttribute('aria-expanded',String(open));input.pointerFire=input.fire=input.shiftFire=false;});
-      const arena=$('arenaSelect');if(arena){for(const value of [...ARENAS,{id:'black-friday',name:'Black Friday · Department Store District'},{id:'stadium',name:'Memorial Stadium · Stadium Lockdown'}]){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{if(['black-friday','stadium'].includes(arena.value)){setOperation(OPERATIONS.findIndex(op=>op.id===arena.value));return;}state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}setOperation(currentOp().environment?0:state.operation);});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
+      const arena=$('arenaSelect');if(arena){for(const value of [...ARENAS,{id:'black-friday',name:'Black Friday · Department Store District'},{id:'stadium',name:'Memorial Stadium · Stadium Lockdown'}]){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{if(['black-friday','stadium'].includes(arena.value)){setOperation(OPERATIONS.findIndex(op=>op.id===arena.value));return;}state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}setOperation(Math.max(0,ARENAS.findIndex(item=>item.id===state.arenaId)));});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
 
       // Board on touchdown before movement can hide the proximity button.
       $('vehicleButton')?.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();toggleVehicle();});
@@ -1044,7 +1043,7 @@ let accountCheckPending=true;
       $('menuRoot')?.classList.add('hidden'); $('modalScreen').classList.add('hidden'); $('hud').classList.remove('hidden');
       if(coarsePointer)$('touchControls').classList.remove('hidden'); else{pointerWanted=true;requestLock();showMessage('WASD move · click to look');}
       badgeRunId=`campaign:${Date.now().toString(36)}:${Math.random().toString(36).slice(2)}`;
-      const restored=saved&&restoreCheckpoint(saved.checkpoint,state,player,{owner:accountUser()?.id,width:MAP_W,height:MAP_H,enemyTypes:ENEMY_TYPES,weaponCount:WEAPONS.length,stageCount:stages.length});
+      const restored=saved?.checkpoint?.world?.objective===stages[resumeStage].objective&&restoreCheckpoint(saved.checkpoint,state,player,{owner:accountUser()?.id,width:MAP_W,height:MAP_H,enemyTypes:ENEMY_TYPES,weaponCount:WEAPONS.length,stageCount:stages.length});
       if(window.__NEON_QA__)state.qaResumeInfo={hasCheckpoint:!!saved?.checkpoint,restored:!!restored,stage:saved?.checkpoint?.world?.missionStage??null};
       if(restored){updateNightVision();showMessage('EXACT LOCAL RESUME · POSITION AND WORLD RESTORED');}
       else{beginOperation(resumeStage,!!saved);maybeStageVehicle(resumeStage);if(saved)showMessage('OLDER SAVE · RESUMED AT PHASE CHECKPOINT');}
@@ -1054,7 +1053,7 @@ let accountCheckPending=true;
 
     function maybeStageVehicle(stage){
       const rules=opRules();
-      if(rules.vehicleStage!==stage)return;
+      if(missionStages()[stage]?.type!=='extract'||rules.vehicleStage!==stage)return;
       const car=state.cars.find(c=>!c.destroyed&&!c.occupied)||state.cars[0];
       if(!car)return;
         const target=state.objectiveTarget||[11.5,6.5];
@@ -1158,6 +1157,14 @@ let accountCheckPending=true;
       ensureAudio();audio?.stopHum?.();audio?.startMenuMusic?.();
     }
 
+    function nextCampaignChapter(){
+      if(currentOp().id==='black-friday')return {operation:4,arena:state.arenaId};
+      if(currentOp().environment)return null;
+      if(state.arenaId==='city-gate')return {operation:1,arena:'millennium-park'};
+      if(state.arenaId==='millennium-park')return {operation:2,arena:'jabi-lake'};
+      return null;
+    }
+
     function endGame(victory=false){
       if(state.mode==='victory'||state.mode==='gameover')return;
       audio?.jetThrust?.(false);player.wasJetting=false;
@@ -1191,7 +1198,7 @@ let accountCheckPending=true;
       $('modalText').textContent=victory?`${op.debriefVictory}${isBest?' New personal best!':''}`:`${getCallsign()} was lost during ${missionStages()[state.missionStage]?.title||op.name}.${isBest?' Still a new personal best on the board.':''}${medalText}${failNudge}`;
       const grade=gradeRun({victory,accuracy,shots:player.shots,health:player.health,totalTime:state.totalTime,kills:player.kills,medals:medals.length});$('resultScore').textContent=finalScore.toLocaleString();$('resultKills').textContent=player.kills;$('resultAccuracy').textContent=player.shots?`${accuracy}%`:'—';$('resultTime').textContent=`${minutes}:${String(seconds).padStart(2,'0')}`;$('resultGrade').textContent=grade;
       const medalRow=$('resultMedals');if(medalRow){medalRow.textContent=medals.length?medals.map(m=>m.name).join(' · '):'NO MEDALS';medalRow.parentElement?.classList.toggle('hidden',false);}
-      $('resultGrid').classList.remove('hidden');$('resumeButton').textContent='Play again';$('quitButton').classList.remove('hidden');
+      $('resultGrid').classList.remove('hidden');$('resumeButton').textContent=victory&&nextCampaignChapter()?'Next chapter':'Play again';$('quitButton').classList.remove('hidden');
       const shareBtn=$('shareScoreButton');
       if(shareBtn){shareBtn.classList.remove('hidden');shareBtn.dataset.score=String(finalScore);shareBtn.dataset.grade=grade;shareBtn.dataset.victory=victory?'1':'0';shareBtn.dataset.kills=String(player.kills);}
       const rankEl=$('resultRank');if(rankEl){rankEl.classList.remove('show');rankEl.innerHTML='';}
@@ -1259,7 +1266,7 @@ let accountCheckPending=true;
       if(node.hp>0){showMessage(`RELAY ${node.id+1} // ${Math.ceil(node.hp)}% INTEGRITY`);return false;}
       node.dead=true;spawnDeathParticles(node.x,node.y,'#31f5db');audio?.elite();rumble(.45,.7,120);
       const remaining=state.destroyNodes.filter(n=>!n.dead).length;
-      showAnnouncement('RELAY DOWN',remaining?`${remaining} RELAY${remaining===1?'':'S'} REMAINING`:'VAULT CODES UNLOCKED',1.4);
+      showAnnouncement('RELAY DOWN',remaining?`${remaining} RELAY${remaining===1?'':'S'} REMAINING`:'ALL RELAYS OFFLINE',1.4);
       return true;
     }
 
@@ -1293,7 +1300,7 @@ let accountCheckPending=true;
       if(def.type==='destroy')armDestroyNodes(def);else state.destroyNodes=[];
       showAnnouncement(resumed?'MISSION RESTORED':`OPERATION ${op.name}`,`${MISSION_CONDITIONS[state.timeOfDay].label} // ${def.title}`,2.4);
       const nvgIntro=state.timeOfDay==='night'?' Night vision is optional: use B or MORE → NVG.':'';
-      showComms('Command',(resumed?`Resume phase ${stage+1}: ${def.objective.toLowerCase()}.`:def.comms)+nvgIntro,5.4);
+      showComms(op.story?'Ada':'Command',(resumed?`Resume phase ${stage+1}: ${def.objective.toLowerCase()}.`:def.comms)+nvgIntro,5.4);
       if(state.timeOfDay==='night'&&!resumed)showMessage('NIGHT · NVG OFF · B / MORE → NVG');
       spawnMissionSquad(def);
       seedSupplies(def);
@@ -1306,19 +1313,38 @@ let accountCheckPending=true;
       state.missionStage=stage;state.wave=stage+1;state.missionProgress=0;state.objective=def.objective;state.objectiveTarget=[...def.target];
       if(def.type==='defend'){state.missionHold=def.hold;state.missionSpawnStep=0;}
       if(def.type==='destroy')armDestroyNodes(def);else state.destroyNodes=[];
-      audio?.wave();audio?.say('breach-inbound');showAnnouncement(def.title,def.objective,2.2);showComms('Command',def.comms,5.2);player.shield=Math.min(player.maxShield,player.shield+12);player.armor=Math.min(player.maxArmor,player.armor+8);player.reserve=Math.min(Math.ceil(weaponConfig().reserve*1.5),player.reserve+Math.ceil(weaponConfig().mag*.6));
+      audio?.wave();audio?.say('breach-inbound');showAnnouncement(def.title,def.objective,2.2);showComms(currentOp().story?'Ada':'Command',def.comms,5.2);player.shield=Math.min(player.maxShield,player.shield+12);player.armor=Math.min(player.maxArmor,player.armor+8);player.reserve=Math.min(Math.ceil(weaponConfig().reserve*1.5),player.reserve+Math.ceil(weaponConfig().mag*.6));
       spawnMissionSquad(def);
       seedSupplies(def);
       maybeStageVehicle(stage);
       saveCampaign('active',true);
     }
 
-    function advanceMission(){setMissionStage(state.missionStage+1);}
+    function advanceMission(){
+      if(state.missionStage+1<missionStages().length){
+        setMissionStage(state.missionStage+1);
+        return;
+      }
+      state.wavePhase='complete';
+      state.waveTimer=2.5;
+      state.missionProgress=1;
+      audio?.say('mission-complete');
+      showAnnouncement('MISSION COMPLETE',currentOp().name,2.4);
+      showComms('Ada',currentOp().debriefComms,4.5);
+    }
+
+    function nearbyMissionAction(){
+      const stage=missionStages()[state.missionStage];
+      if(state.wavePhase!=='mission'||player.carIndex>=0||stage?.type!=='interact')return null;
+      return Math.hypot(player.x-stage.target[0],player.y-stage.target[1])<stage.radius?stage:null;
+    }
 
     function updateMission(dt){
       const def=missionStages()[state.missionStage];if(!def)return;
       const target=state.objectiveTarget||def.target,dist=Math.hypot(target[0]-player.x,target[1]-player.y);
-      if(def.type==='reach'){
+      if(def.type==='interact'){
+        state.missionProgress=Math.min(.85,Math.max(0,1-dist/16));
+      }else if(def.type==='reach'){
         state.missionProgress=Math.max(0,1-dist/(def.range||16));
         if(dist<(def.radius||1.45))advanceMission();
         else if(def.tutorial&&state.tutorialStep<4){
@@ -1330,14 +1356,14 @@ let accountCheckPending=true;
       }else if(def.type==='defend'){
         const holding=dist<(def.radius||2.25);if(holding)state.missionHold=Math.max(0,state.missionHold-dt);state.missionProgress=1-state.missionHold/def.hold;
         const reinforcements=def.reinforcements||[];
-        if(state.missionSpawnStep<reinforcements.length&&state.missionHold<=reinforcements[state.missionSpawnStep].at){const squad=reinforcements[state.missionSpawnStep].squad;spawnStorySquad([...squad,...encounterExtras(squad)],true);state.missionSpawnStep++;showComms('Command',`Transfer ${Math.round(state.missionProgress*100)}%. Reinforcements entering district roads—watch the approaches.`,3.6);}
+        if(state.missionSpawnStep<reinforcements.length&&state.missionHold<=reinforcements[state.missionSpawnStep].at){const squad=reinforcements[state.missionSpawnStep].squad;spawnStorySquad([...squad,...encounterExtras(squad)],true);state.missionSpawnStep++;showComms('Ada',def.transport?'More patrols are closing on the bus. Keep the crossing clear.':'More patrols are approaching. Stay close to the objective.',3.6);}
         if(!holding&&state.missionHold<def.hold-.5&&state.messageTimer<=0)showMessage('Return to the objective zone');if(state.missionHold<=0)advanceMission();
       }else if(def.type==='destroy'){
         const nodes=state.destroyNodes;const live=nodes.filter(n=>!n.dead);const total=Math.max(1,nodes.length);
         state.missionProgress=(total-live.length)/total;
         const focus=nearestLiveNode();if(focus){state.objectiveTarget[0]=focus.x;state.objectiveTarget[1]=focus.y;}
         if(live.length===0&&nodes.length)advanceMission();
-        else if(state.messageTimer<=0&&focus&&Math.hypot(focus.x-player.x,focus.y-player.y)>8)showMessage('LOCATE VAULT RELAYS // FOLLOW THE MARKER');
+        else if(state.messageTimer<=0&&focus&&Math.hypot(focus.x-player.x,focus.y-player.y)>8)showMessage('FOLLOW THE MARKER TO THE NEXT RELAY');
       }else if(def.type==='hvt'){
         const boss=state.commander&&!state.commander.dead?state.commander:state.enemies.find(e=>e.commander&&!e.dead);
         if(boss){
@@ -1399,6 +1425,8 @@ let accountCheckPending=true;
 
     function toggleVehicle(){
       if(state.mode!=='playing')return;
+      const action=nearbyMissionAction();
+      if(action){audio?.pickup?.();advanceMission();return;}
       input.aim=false;$('adsButton').setAttribute('aria-pressed','false');
       if(nearGunShop()&&nearbyVehicle()<0){openGunShop();return;}
       if(player.carIndex>=0){
@@ -1455,8 +1483,8 @@ let accountCheckPending=true;
       if(pressed(0)&&!inCar)startJump();
       if(pressed(1)){if(inCar)toggleVehicle();else toggleCrouch();}
       if(!inCar){
-        const usable=nearbyVehicle()>=0||nearGunShop();
-        if(pressed(2)){squareHold=0;squareUsed=!usable;if(!usable)reload();}
+        const usable=nearbyVehicle()>=0||nearGunShop()||nearbyMissionAction();
+        if(pressed(2)){squareHold=0;squareUsed=!usable||!!nearbyMissionAction();if(nearbyMissionAction())toggleVehicle();else if(!usable)reload();}
         else if(down[2]&&usable&&!squareUsed){squareHold+=dt;if(squareHold>=SQUARE_HOLD){squareUsed=true;toggleVehicle();}}
         else if(!down[2]&&gamepadPrevious[2]&&usable&&!squareUsed)reload();
       }
@@ -1469,6 +1497,7 @@ let accountCheckPending=true;
 
     // Icon-first interaction button: what you can do (drive / exit / shop) plus the key that does it.
     const VEHICLE_ICONS={
+      use:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="m8 12 3 3 5-6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
       drive:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M3.6 10.6h6.1M14.3 10.6h6.1M12 14.4v6.2" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>',
       exit:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H6v16h7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M11 12h9m-3.5-3.5L20 12l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
       shop:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12H6.2z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
@@ -1578,7 +1607,7 @@ let accountCheckPending=true;
         const targetVy=(Math.sin(player.dir)*f+Math.sin(player.dir+Math.PI/2)*s)*maxSpeed;
         const accel=player.grounded?(sprinting?16:13):player.jetting?10.5:7.5;
         if(sliding){const keep=Math.max(0,1-dt*1.7);player.moveVx*=keep;player.moveVy*=keep;}
-        else{player.moveVx+=(targetVx-player.moveVx)*Math.min(1,dt*accel);player.moveVy+=(targetVy-player.moveVy)*Math.min(1,dt*accel);}
+        else{player.moveVx+=(targetVx-player.moveVx)*(1-Math.exp(-dt*accel));player.moveVy+=(targetVy-player.moveVy)*(1-Math.exp(-dt*accel));}
         const dx=player.moveVx*dt,dy=player.moveVy*dt;
         if(canMovePlayer(player.x+dx,player.y,.24))player.x+=dx;else player.moveVx*=.15;
         if(canMovePlayer(player.x,player.y+dy,.24))player.y+=dy;else player.moveVy*=.15;
@@ -1815,7 +1844,7 @@ let accountCheckPending=true;
     }
     function choosePatrolPoint(e){e.homeX??=e.x;e.homeY??=e.y;const choices=[...spawns,...DISTRICT_SPAWNS].filter(point=>Math.hypot(point[0]-e.homeX,point[1]-e.homeY)<12&&Math.hypot(point[0]-e.x,point[1]-e.y)>2.5&&canMove(point[0],point[1],.3));return choices[(Math.random()*choices.length)|0]||[e.homeX,e.homeY];}
     function moveEnemyAlongPath(e,target,dt,speedScale=1){
-      const spec=ENEMY_TYPES[e.type];if(e.pathTimer<=0||!e.path.length){e.path=findPath(e.x,e.y,target[0],target[1]);e.pathTimer=.48+Math.random()*.24;}let mx=0,my=0,p=e.path[0];if(p){const dx=p[0]-e.x,dy=p[1]-e.y,d=Math.hypot(dx,dy);if(d<.22){e.path.shift();p=e.path[0];}else{mx=dx/d;my=dy/d;}}
+      const spec=ENEMY_TYPES[e.type];if(e.pathTimer<=0||!e.path.length){e.path=findPath(e.x,e.y,target[0],target[1]);e.pathTimer=.48+Math.random()*.24;}let mx=0,my=0,p=e.path[0];if(p){const dx=p[0]-e.x,dy=p[1]-e.y,d=Math.hypot(dx,dy);if(d<.22){e.path.shift();p=e.path[0];if(p){const distance=Math.hypot(p[0]-e.x,p[1]-e.y);if(distance>0){mx=(p[0]-e.x)/distance;my=(p[1]-e.y)/distance;}}}else{mx=dx/d;my=dy/d;}}
       return[mx,my,spec.speed*DIFFICULTIES[state.difficulty].enemySpeed*speedScale];
     }
 
@@ -1869,7 +1898,7 @@ let accountCheckPending=true;
         else if(e.combatState==='engage'){const strafe=spec.strafe??.38;mx=-dy/dist*e.flank*strafe;my=dx/dist*e.flank*strafe;targetSpeed=spec.speed*diff.enemySpeed*.72;}
         targetSpeed*=rage;
         for(const other of state.enemies){if(other===e||other.dead)continue;const sx=e.x-other.x,sy=e.y-other.y,sd=Math.hypot(sx,sy);if(sd>0&&sd<spec.radius+ENEMY_TYPES[other.type].radius+.22){mx+=sx/sd*.72;my+=sy/sd*.72;}}
-        const intentLength=Math.hypot(mx,my);if(intentLength>1){mx/=intentLength;my/=intentLength;}const desiredVx=mx*targetSpeed,desiredVy=my*targetSpeed,accel=spec.accel??5.4;e.vx+=(desiredVx-e.vx)*Math.min(1,dt*accel);e.vy+=(desiredVy-e.vy)*Math.min(1,dt*accel);const nx=e.x+e.vx*dt,ny=e.y+e.vy*dt,blockedX=!canMoveEnemy(e,nx,e.y,spec.radius),blockedY=!canMoveEnemy(e,e.x,ny,spec.radius);
+        const intentLength=Math.hypot(mx,my);if(intentLength>1){mx/=intentLength;my/=intentLength;}const desiredVx=mx*targetSpeed,desiredVy=my*targetSpeed,accel=spec.accel??5.4;e.vx+=(desiredVx-e.vx)*(1-Math.exp(-dt*accel));e.vy+=(desiredVy-e.vy)*(1-Math.exp(-dt*accel));const nx=e.x+e.vx*dt,ny=e.y+e.vy*dt,blockedX=!canMoveEnemy(e,nx,e.y,spec.radius),blockedY=!canMoveEnemy(e,e.x,ny,spec.radius);
         if(e.grounded&&e.jumpCooldown<=0&&targetSpeed>1.1&&((blockedX||blockedY)||((e.combatState==='flank'||e.dodgeTimer>0)&&Math.random()<dt*.28))){e.vz=spec.body==='heavy'?3.75:4.35;e.grounded=false;e.jumpCooldown=1.8+Math.random()*2.2;}
         if(!blockedX)e.x=nx;else e.vx*=e.grounded?-.18:.72;if(!blockedY)e.y=ny;else e.vy*=e.grounded?-.18:.72;
         const enemyFloor=surfaceHeight(e.x,e.y);if(!e.grounded){e.vz-=8.9*dt;e.z+=e.vz*dt;if(e.z<=enemyFloor){e.z=enemyFloor;e.vz=0;e.grounded=true;e.landingSquash=1;}}else e.z+=(enemyFloor-e.z)*Math.min(1,dt*12);
@@ -1939,7 +1968,7 @@ let accountCheckPending=true;
         player.pitch=Math.min(canvas.height*.2,player.pitch+left*.35);
         $('damageFlash').style.opacity=armorBlocked?'.48':'.78';setTimeout(()=>$('damageFlash').style.opacity='0',110);
       }
-      player.hurtTimer=.2;state.screenShake=shieldUsed&&!left ? .5 : 1;rumble(shieldUsed&&!left ? .38 : .78,shieldUsed&&!left ? .55 : .92,shieldUsed&&!left?80:120);if(player.health<=0)endGame(false);
+      player.hurtTimer=.2;state.screenShake=shieldUsed&&!left ? .5 : 1;rumble(shieldUsed&&!left ? .38 : .78,shieldUsed&&!left ? .55 : .92,shieldUsed&&!left?80:120);if(player.health<=0)endGame(state.wavePhase==='complete');
     }
 
     // Extraction vehicles are reinforced against enemy fire: losing every ride to a swarm made the
@@ -2215,6 +2244,15 @@ let accountCheckPending=true;
         $('vehicleHud').textContent=car?(activeGamepad?`LEFT STICK STEER · R2 GAS · L2 BRAKE · D-PAD RADIO · ${ps?'○':'B'} EXIT`:'WASD DRIVE · SPACE BOOST · N RADIO · E EXIT'):`${activeGamepad?`HOLD ${ps?'□':'X'}`:'E'} · DRIVE ${name}`;$('vehicleHud').style.opacity='1';}
       $('ammo').style.color=player.ammo<Math.max(2,cfg.mag*.23)?'var(--danger)':'var(--ink)';
       if(nearGunShop()&&vehicleIndex<0)renderVehicleButton('shop','Open the district armory',activeGamepad?(ps?'□':'X'):coarsePointer?'':'E');
+      const missionAction=nearbyMissionAction();
+      if(missionAction){
+        const key=activeGamepad?(ps?'□':'X'):coarsePointer?'':'E';
+        vehicleButton.hidden=false;
+        vehicleButton.disabled=false;
+        renderVehicleButton('use',missionAction.title,key);
+        $('vehicleHud').textContent=key?`${key} · ${missionAction.title}`:missionAction.title;
+        $('vehicleHud').style.opacity='1';
+      }
       $('adsButton')?.classList.toggle('active',input.aim);$('jetButton')?.classList.toggle('active',player.jetting);
       $('adsButton').textContent=car?'BRAKE':'AIM';$('adsButton').setAttribute('aria-label',car?'Toggle vehicle brake':'Toggle aim down sights');
     }
@@ -2740,23 +2778,21 @@ let accountCheckPending=true;
 
     document.querySelectorAll('[data-difficulty]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-difficulty]').forEach(b=>b.classList.remove('active'));btn.classList.add('active');state.difficulty=btn.dataset.difficulty;updateMissionOptionsSummary();}));
     document.querySelectorAll('[data-time]').forEach(btn=>btn.addEventListener('click',()=>setMissionTime(btn.dataset.time)));
-    // Operation cards for the ops screen.
-    OPERATIONS.forEach((op,index)=>{
-      if(op.environment)return; // Dedicated mission arena, never a difficulty or generic objective choice.
-      const button=document.createElement('button');
-      button.type='button';
-      button.className='op-card'+(index===0?' active':'');
-      button.dataset.operation=String(index);
-      button.innerHTML=`<b>${op.name}</b><span>${op.tagline||''}</span>`;
-      button.addEventListener('click',()=>setOperation(index));
-      $('opSelect')?.append(button);
-    });
     bindMenuNav();
     $('autoLockButton')?.addEventListener('click',toggleAutoLock);
     $('goreButton')?.addEventListener('click',toggleGore);
     $('deployButton')?.addEventListener('click',()=>startGame());
     $('continueButton')?.addEventListener('click',()=>campaignCloud.active&&startGame(campaignCloud.active));
-    $('resumeButton')?.addEventListener('click',()=>state.mode==='paused'?resumeGame():startGame());
+    $('resumeButton')?.addEventListener('click',()=>{
+      if(state.mode==='paused'){resumeGame();return;}
+      const next=state.mode==='victory'?nextCampaignChapter():null;
+      if(!next){startGame();return;}
+      returnToTitle();
+      state.arenaId=next.arena;
+      try{localStorage.setItem('neon-breach-arena',next.arena);}catch{}
+      setOperation(next.operation);
+      showMenuScreen('screenDeploy');
+    });
     $('quitButton')?.addEventListener('click',()=>{const debrief=state.mode==='victory'||state.mode==='gameover';returnToTitle();if(debrief)showMenuScreen('screenOps');});
     $('dailyButton')?.addEventListener('click',()=>{if(state.daily)clearDaily();else engageDaily();});
     $('inviteButton')?.addEventListener('click',()=>{playUiClick('confirm');shareInvite();});
@@ -2880,7 +2916,7 @@ let accountCheckPending=true;
         // Never reuse a stale camera snapshot — always recompute from player.
         threeFrame.mode=state.mode;threeFrame.timeOfDay=state.timeOfDay;threeFrame.totalTime=state.totalTime;
         threeFrame.camera=getRenderCamera();state.camera=threeFrame.camera;
-        threeFrame.player=player;threeFrame.enemies=state.enemies;threeFrame.cars=state.cars;threeFrame.corpses=state.corpses;threeFrame.bloodDecals=state.bloodDecals;threeFrame.brokenGlass=state.brokenGlass;threeFrame.projectiles=state.projectiles;threeFrame.pickups=state.pickups;threeFrame.particles=state.particles;threeFrame.tracers=state.tracers;threeFrame.muzzle=state.muzzle;threeFrame.melee=state.melee;threeFrame.screenShake=state.screenShake;threeFrame.fov=viewFov();threeFrame.missionStage=state.missionStage;threeFrame.missionProgress=state.missionProgress;threeFrame.objectiveTarget=state.objectiveTarget;threeFrame.wavePhase=state.wavePhase;threeFrame.gore=state.gore;threeFrame.commander=state.commander;threeFrame.destroyNodes=state.destroyNodes;threeFrame.finisherCam=state.finisherCam;
+        threeFrame.player=player;threeFrame.enemies=state.enemies;threeFrame.cars=state.cars;threeFrame.corpses=state.corpses;threeFrame.bloodDecals=state.bloodDecals;threeFrame.brokenGlass=state.brokenGlass;threeFrame.projectiles=state.projectiles;threeFrame.pickups=state.pickups;threeFrame.particles=state.particles;threeFrame.tracers=state.tracers;threeFrame.muzzle=state.muzzle;threeFrame.melee=state.melee;threeFrame.screenShake=state.screenShake;threeFrame.fov=viewFov();threeFrame.missionStage=state.missionStage;threeFrame.stage=missionStages()[state.missionStage];threeFrame.missionProgress=state.missionProgress;threeFrame.objectiveTarget=state.objectiveTarget;threeFrame.wavePhase=state.wavePhase;threeFrame.gore=state.gore;threeFrame.commander=state.commander;threeFrame.destroyNodes=state.destroyNodes;threeFrame.finisherCam=state.finisherCam;
         threeFrame.opId=currentOp()?.id||null;
         window.__NEON_3D__.world.MAP_W=MAP_W;window.__NEON_3D__.world.MAP_H=MAP_H;threeFrame.arenaId=state.arenaId;threeFrame.layoutVersion=state.layoutVersion;
         threeFrame.nightVision=state.mode==='playing'&&state.nightVision;threeFrame.viewMode=state.viewMode;threeFrame.civilians=state.civilians;threeFrame.gunShop=state.gunShop;

@@ -14,8 +14,16 @@ test('all arena/mission combinations retain reachable objectives and vehicle bea
   for(const arena of ARENAS)for(const op of OPERATIONS){
     applyOperationLayout(op.id,arena.id);const start=(op.spawn||[11.5,18.5]).map(Math.floor);assert.equal(map[start[1]][start[0]],0,'mission spawn must be open');const reachable=new Set([start.join(',')]),queue=[start];
     for(let n=0;n<queue.length;n++){const [x,y]=queue[n];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,key=`${nx},${ny}`;if(map[ny]?.[nx]===0&&!reachable.has(key)){reachable.add(key);queue.push([nx,ny]);}}}
-    for(const stage of arenaOperation(op,arena.id).stages)for(const point of [stage.target,stage.beacon,...(stage.nodes||[]).map(n=>[n.x,n.y])].filter(Boolean)){
-      const key=`${Math.floor(point[0])},${Math.floor(point[1])}`;assert.ok(reachable.has(key),`${arena.id}/${op.id}/${stage.code}: ${key} not reachable`);
+    for(const stage of arenaOperation(op,arena.id).stages){
+      const points=[stage.target,...(stage.nodes||[]).map(node=>[node.x,node.y])];
+      if(stage.transport){
+        const [[x,y],[endX,endY]]=stage.transport;
+        for(let t=0;t<=1;t+=.02)points.push([x+(endX-x)*t,y+(endY-y)*t]);
+      }
+      for(const point of points){
+        const key=point.map(Math.floor).join(',');
+        assert.ok(reachable.has(key),`${arena.id}/${op.id}/${stage.title}: ${key} not reachable`);
+      }
     }
   }restoreMapBase();
 });
@@ -25,7 +33,7 @@ test('expanded districts are four times the original footprint with clear outer 
 });
 test('each arena spreads missions across districts and prevents overlapping squad spawns',()=>{
   for(const arena of ARENAS){applyOperationLayout('first-strike',arena.id);const operation=arenaOperation(OPERATIONS[0],arena.id),occupied=[];
-    assert.ok(Math.hypot(...operation.stages[0].target.map((n,i)=>n-operation.stages[3].target[i]))>15);
+    assert.ok(operation.stages.some(stage=>Math.hypot(...operation.stages[0].target.map((n,i)=>n-stage.target[i]))>15));
     for(const stage of operation.stages)for(const [,x,y] of stage.squad||[]){const point=separatedSpawn([x,y],occupied);assert.ok(point);assert.ok(occupied.every(e=>Math.hypot(e.x-point[0],e.y-point[1])>=3));occupied.push({x:point[0],y:point[1]});}
   }
 });

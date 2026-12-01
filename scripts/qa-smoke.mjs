@@ -368,7 +368,7 @@ try {
   await waitForState(page, () => Boolean(window.__NEON_QA__), 10000);
   await waitForState(page,()=>document.getElementById('accountName').textContent.includes('USERNAME RESERVED'));
   check('returning player is signed in without re-entering credentials',await page.evaluate(()=>document.getElementById('accountGate').classList.contains('hidden')));
-  await page.evaluate(() => document.querySelector('[data-operation="1"]').click());
+  await page.select('#arenaSelect','millennium-park');
   await page.evaluate(()=>document.querySelector('[data-time="night"]').click());
   await page.evaluate(() => document.getElementById('deployButton').click());
   await waitForState(page, () => window.__NEON_QA__.snapshot().mode === 'playing', 5000);

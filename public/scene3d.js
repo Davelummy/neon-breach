@@ -366,6 +366,13 @@ function syncWorldLayout(frame){
 }
 function groundArena(id){const arena=bridge.world.arenas.find(a=>a.id===id);if(arena){const ground=worldRoot.children[0];ground.material.color.setHex(arena.ground);}}
 
+const evidenceCase=new THREE.Group();
+const caseBody=mesh(new THREE.BoxGeometry(.68,.23,.43),darkMetal);
+const caseLatch=mesh(new THREE.BoxGeometry(.18,.06,.025),new THREE.MeshStandardMaterial({color:0xe9bf7c,metalness:.6,roughness:.35}));
+caseLatch.position.set(0,0,.22);
+evidenceCase.add(caseBody,caseLatch);
+scene.add(evidenceCase);
+evidenceCase.visible=false;
 const terminal = new THREE.Group();
 const terminalBase = mesh(new THREE.BoxGeometry(.55,.78,.4),darkMetal);
 terminalBase.position.y=.39;
@@ -409,6 +416,9 @@ function syncCity(frame){
 }
 
 const createCar=createVehicleFactory({THREE,mat,mesh,darkMetal,blackMetal});
+const rescueBus=createCar('#e5e4ce','bus');
+rescueBus.visible=false;
+actorRoot.add(rescueBus);
 
 
 
@@ -921,7 +931,18 @@ function animate() {
   syncTracers(frame);
   syncCovers(frame);
   const target=frame.objectiveTarget||[12,12],markerBase=(frame.missionStage===1||frame.missionStage===2) ? .88 : .08;objectiveMarker.visible=frame.mode==='playing'&&frame.wavePhase!=='complete'&&!frame.finisherCam?.active;objectiveMarker.position.set(target[0],markerBase+Math.sin(frame.totalTime*3.2)*.045,target[1]);objectiveMarker.rotation.y=frame.totalTime*1.3;markerRing.scale.setScalar(1+Math.sin(frame.totalTime*4)*.12);markerDiamond.rotation.y=frame.totalTime*2.2;
-  terminal.visible=frame.mode==='playing'&&(frame.missionStage===1||frame.missionStage===2);if(terminal.visible)terminal.position.set(target[0],frame.missionStage===1?.72:0,target[1]);
+  terminal.visible=frame.mode==='playing'&&frame.wavePhase!=='complete'&&frame.stage?.type==='interact';
+  evidenceCase.visible=terminal.visible&&frame.stage.prop==='evidence';
+  if(evidenceCase.visible)evidenceCase.position.set(target[0],.13,target[1]);
+  terminal.visible=terminal.visible&&!evidenceCase.visible;
+  if(terminal.visible)terminal.position.set(target[0],.05,target[1]);
+  const route=frame.stage?.transport;
+  rescueBus.visible=frame.mode==='playing'&&!!route;
+  if(rescueBus.visible){
+    const [[x,z],[endX,endZ]]=route;
+    rescueBus.position.set(THREE.MathUtils.lerp(x,endX,frame.missionProgress),0,THREE.MathUtils.lerp(z,endZ,frame.missionProgress));
+    rescueBus.rotation.y=-Math.atan2(endZ-z,endX-x);
+  }
   terminalScreen.material.emissiveIntensity=2.4+Math.sin(frame.totalTime*4)*.8;extractionPad.visible=frame.missionStage>=4;extractionPad.rotation.y=frame.totalTime*.18;extractionBeam.material.opacity=.065+Math.sin(frame.totalTime*2.4)*.025;
   // Cinematic grade: grain clock + low-health red rim.
   if (compositeMat.uniforms.time) compositeMat.uniforms.time.value = frame.totalTime || 0;

@@ -11,7 +11,7 @@ try{
  await page.evaluate(()=>document.getElementById('welcomeGate')?.classList.add('hidden'));
  await page.click('#screenMain [data-goto="screenOps"]');await page.select('#arenaSelect','stadium');
  await page.waitForFunction(()=>document.querySelector('#arenaPreview canvas')?.dataset.arena==='stadium'&&document.querySelector('#arenaPreview canvas')?.dataset.ready==='true',{timeout:60000});
- assert.equal(await page.$eval('#operationChoices',e=>e.hidden),true);assert.match(await page.$eval('#arenaDescription',e=>e.textContent),/football field/);
+ assert.equal(await page.$('#operationChoices'),null);assert.match(await page.$eval('#arenaDescription',e=>e.textContent),/football field/);
  await(await page.$('#arenaPreview')).screenshot({path:'/private/tmp/neon-stadium-preview.png'});console.log('PASS stadium preview and separate arena selector');
  await page.click('#screenOps [data-goto="screenDeploy"]');await page.click('#deployButton');await page.waitForFunction(()=>window.__NEON_QA__?.snapshot().mode==='playing'&&window.__NEON_CITY__?.environment==='stadium',{timeout:60000});
  await page.evaluate(()=>window.__NEON_QA__.setInvulnerable());const world=await page.evaluate(()=>window.__NEON_QA__.worldSnapshot());assert.equal(world.cells.length,72);assert.equal(world.cells[0].length,96);assert.equal(world.cars.length,4);console.log('PASS actual stadium rendered and deployed with shared vehicles');

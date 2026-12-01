@@ -4,7 +4,7 @@ import {
   MAP_W, MAP_H, WALL_HEIGHTS, DIFFICULTIES, ENEMY_TYPES, WEAPONS, PERKS,
   STAGE_TYPES, BOSS_ABILITIES, OP_RULES, MEDAL_DEFS, DAILY_MODIFIERS,
   dailySeed, dailyModifier, evaluateMedals, applyOperationLayout, restoreMapBase, MAP_BASE,
-  WAVE_TABLE, OPERATIONS, spawns, map, STAIR_ZONES
+  WAVE_TABLE, OPERATIONS, spawns, map, STAIR_ZONES, arenaOperation
 } from '../public/data.js';
 
 const STAGE_TYPE_SET = new Set(STAGE_TYPES);
@@ -120,6 +120,7 @@ test('career perks are well-formed playstyle unlocks', () => {
 
 test('campaign uses all stage types including destroy', () => {
   const used = new Set(OPERATIONS.flatMap(op => op.stages.map(s => s.type)));
+  for (const stage of arenaOperation(OPERATIONS[0],'city-gate').stages) used.add(stage.type);
   for (const type of STAGE_TYPES) assert.ok(used.has(type), `stage type "${type}" never used in campaign`);
 });
 
