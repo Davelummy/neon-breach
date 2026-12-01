@@ -12,7 +12,7 @@ import {releasePrivateModel} from './render-utils.js';
 export function createArenaPreview(container){
   const renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'low-power'});
   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;
-  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('role','img');container.replaceChildren(canvas);
+  const canvas=renderer.domElement;canvas.tabIndex=0;canvas.setAttribute('aria-describedby','arenaPreviewNote');canvas.setAttribute('role','img');container.replaceChildren(canvas);
   const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(50,1,.1,220);
   const hemi=new THREE.HemisphereLight(0xd9f1ff,0x384335,2),sun=new THREE.DirectionalLight(0xffeed1,3);sun.position.set(10,28,6);scene.add(hemi,sun);
   let root=null,arenaId=null,time='day',angle=.65,drag=null,disposed=false;

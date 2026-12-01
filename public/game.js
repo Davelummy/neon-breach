@@ -437,7 +437,7 @@ let accountCheckPending=true;
     async function refreshArenaPreview(){
       const token=++arenaPreviewToken,container=$('arenaPreview');
       if(!$('screenOps').classList.contains('active')||$('menuRoot').classList.contains('hidden')){arenaPreview?.dispose();arenaPreview=null;return;}
-      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(currentOp().environment?currentOp().id:state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='3D arena preview · drag or use arrow keys to rotate';}
+      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(currentOp().environment?currentOp().id:state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='Keyboard: focus the map and use the left and right arrow keys.';}
       catch{container.replaceChildren();$('arenaPreviewNote').textContent='3D preview unavailable. You can still select an arena and lighting.';}
     }
     function showMenuScreen(id){
