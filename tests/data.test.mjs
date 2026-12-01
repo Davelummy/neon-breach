@@ -58,7 +58,7 @@ function checkSquad(opId, stageCode, squad) {
 
 test('every stage is engine-valid: type, target, squads, and type-specific fields', () => {
   for (const op of OPERATIONS) {
-    restoreMapBase();if(op.id==='black-friday')applyOperationLayout(op.id);
+    restoreMapBase();if(op.environment)applyOperationLayout(op.id);
     for (const stage of op.stages) {
       const label = `${op.id}/${stage.code}`;
       assert.ok(STAGE_TYPE_SET.has(stage.type), `${label}: unknown stage type "${stage.type}"`);

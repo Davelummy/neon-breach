@@ -1,3 +1,4 @@
+import {createStadium} from './stadium-scene.js';
 import {createBlackFridayDistrict} from './black-friday-scene.js';
 import * as THREE from '/vendor/three.module.min.js';
 import {createCombatModels,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
@@ -346,20 +347,20 @@ const lowCullables = [];
     if (object.isMesh) lowCullables.push(cacheWorldCullRecord(object, worldPosition));
   });
 }
-let blackFridayDistrict=null;
+let blackFridayDistrict=null,stadiumDistrict=null;
 let renderedLayout=-1,worldCullingActive=false;
 function syncWorldLayout(frame){
   if(renderedLayout===frame.layoutVersion)return;renderedLayout=frame.layoutVersion;
   shadowDirty=true;
-  const blackFriday=frame.opId==='black-friday';worldRoot.visible=!blackFriday;if(blackFriday&&!blackFridayDistrict){blackFridayDistrict=createBlackFridayDistrict(THREE);scene.add(blackFridayDistrict);}if(blackFridayDistrict)blackFridayDistrict.visible=blackFriday;
-  terminal.position.set(blackFriday?33.3:5.35,.72,blackFriday?19.95:4.45);
-  window.__NEON_CITY__.environment=blackFriday?'black-friday':'shared-district';
+  const blackFriday=frame.opId==='black-friday',stadium=frame.opId==='stadium';worldRoot.visible=!blackFriday&&!stadium;if(stadium&&!stadiumDistrict){stadiumDistrict=createStadium(THREE);scene.add(stadiumDistrict);}if(stadiumDistrict)stadiumDistrict.visible=stadium;if(blackFriday&&!blackFridayDistrict){blackFridayDistrict=createBlackFridayDistrict(THREE);scene.add(blackFridayDistrict);}if(blackFridayDistrict)blackFridayDistrict.visible=blackFriday;
+  terminal.position.set(stadium?48:blackFriday?33.3:5.35,.72,stadium?36:blackFriday?19.95:4.45);
+  window.__NEON_CITY__.environment=stadium?'stadium':blackFriday?'black-friday':'shared-district';
   rebuildWalls();
   lowCullables.length=0;worldRoot.updateMatrixWorld(true);const position=new THREE.Vector3();worldRoot.traverse(object=>{if(object.isMesh)lowCullables.push(cacheWorldCullRecord(object,position));});
   for(const [id,group] of arenaLandmarks)group.visible=id===frame.arenaId;
   for(const [id,group] of arenaCoverGroups)group.visible=id===frame.arenaId;
   groundArena(frame.arenaId);
-  if(blackFriday){roadTiles.count=0;roadLines.count=0;}else updateRoads();
+  if(blackFriday||stadium){roadTiles.count=0;roadLines.count=0;}else updateRoads();
   window.__NEON_CITY__.roadTiles=roadTiles.count;
   window.__NEON_CITY__.arena=frame.arenaId;window.__NEON_CITY__.layoutVersion=frame.layoutVersion;
 }

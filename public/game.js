@@ -338,7 +338,7 @@ let accountCheckPending=true;
     // A vehicle already overlapping something (bad spawn, knocked into cover) may still move as long as the move
     // does not make the overlap worse, so it can always drive itself free.
     function canMoveVehicle(x,y,index){if(isWall(x,y))return false;const blocked=vehicleBlockCount(x,y,index);if(!blocked)return true;const car=state.cars[index],here=vehicleBlockCount(car.x,car.y,index);return here>0&&blocked<=here&&(x!==car.x||y!==car.y);}
-    function stairHeight(x,y){if(currentOp()?.id==='black-friday')return null;for(const stair of STAIR_ZONES)if(x>=stair.x1&&x<=stair.x2&&y>=stair.y1&&y<=stair.y2){let t=(y-stair.y1)/(stair.y2-stair.y1);if(stair.reverse)t=1-t;return GROUND_HEIGHT+t*.82;}return null;}
+    function stairHeight(x,y){if(currentOp()?.environment)return null;for(const stair of STAIR_ZONES)if(x>=stair.x1&&x<=stair.x2&&y>=stair.y1&&y<=stair.y2){let t=(y-stair.y1)/(stair.y2-stair.y1);if(stair.reverse)t=1-t;return GROUND_HEIGHT+t*.82;}return null;}
     function surfaceHeight(x,y) { const stair=stairHeight(x,y);let height=stair??supportHeight(x,y,state.brokenGlass);for(const car of state.cars){const roof=vehicleRoofHeight(car,x,y);if(roof!==null)height=Math.max(height,roof);}return height; }
     function normAngle(a) { while(a>Math.PI)a-=TAU; while(a<-Math.PI)a+=TAU; return a; }
 
@@ -417,13 +417,13 @@ let accountCheckPending=true;
     function setOperation(index,persist=true){
       const selected=OPERATIONS[index]?index:0,op=OPERATIONS[selected];state.operation=selected;state.activeOperation=null;
       document.querySelectorAll('[data-operation]').forEach(button=>button.classList.toggle('active',Number(button.dataset.operation)===selected));
-      const blackFriday=op.id==='black-friday';
-      if($('arenaSelect'))$('arenaSelect').value=blackFriday?'black-friday':state.arenaId;
-      if($('operationChoices'))$('operationChoices').hidden=blackFriday;
-      if($('arenaDescription'))$('arenaDescription').textContent=blackFriday?'Black Friday · Philadelphia department-store district. Twice the original arena footprint, with an eastern district and a connected driving loop.':ARENAS.find(a=>a.id===state.arenaId)?.description||'';
+      const blackFriday=op.id==='black-friday',dedicated=!!op.environment;
+      if($('arenaSelect'))$('arenaSelect').value=dedicated?op.id:state.arenaId;
+      if($('operationChoices'))$('operationChoices').hidden=dedicated;
+      if($('arenaDescription'))$('arenaDescription').textContent=op.arenaDescription|| (blackFriday?'Black Friday · Philadelphia department-store district. Twice the original arena footprint, with an eastern district and a connected driving loop.':ARENAS.find(a=>a.id===state.arenaId)?.description||'');
       const deploy=$('deployButton');if(deploy)deploy.textContent=`Start ${op.name}`;
       const brief=$('operationTagline');if(brief)brief.textContent=op.tagline;
-      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name} · ${op.name}`;
+      const deployName=$('deployOpName');if(deployName)deployName.textContent=`${op.arenaName||(op.id==='black-friday'?'Department Store District':ARENAS.find(a=>a.id===state.arenaId)?.name)} · ${op.name}`;
       const plan=$('missionPlan');if(plan){plan.replaceChildren();for(const [index,stage] of arenaOperation(op,state.arenaId).stages.entries()){const step=document.createElement('li'),title=document.createElement('strong'),advice=document.createElement('p');title.textContent=`${index+1}. ${stage.objective.toLowerCase()}${stage.type==='defend'?` · hold ${stage.hold}s`:''}`;advice.textContent=missionTactic(stage);step.append(title,advice);plan.append(step);}}
       if($('missionPurpose'))$('missionPurpose').textContent=op.purpose||op.tagline;
       const rules=OP_RULES[op.id];
@@ -438,7 +438,7 @@ let accountCheckPending=true;
     async function refreshArenaPreview(){
       const token=++arenaPreviewToken,container=$('arenaPreview');
       if(!$('screenOps').classList.contains('active')||$('menuRoot').classList.contains('hidden')){arenaPreview?.dispose();arenaPreview=null;return;}
-      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(currentOp().id==='black-friday'?'black-friday':state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='3D arena preview · drag or use arrow keys to rotate';}
+      try{const {createArenaPreview}=await import('./arena-preview.js');if(token!==arenaPreviewToken)return;arenaPreview||=createArenaPreview(container);arenaPreview.setArena(currentOp().environment?currentOp().id:state.arenaId);arenaPreview.setTime(state.timeOfDay);$('arenaPreviewNote').textContent='3D arena preview · drag or use arrow keys to rotate';}
       catch{container.replaceChildren();$('arenaPreviewNote').textContent='3D preview unavailable. You can still select an arena and lighting.';}
     }
     function showMenuScreen(id){
@@ -658,7 +658,7 @@ let accountCheckPending=true;
       $('screenModeButton')?.addEventListener('click',switchScreenMode);
       $('portraitButton')?.addEventListener('click',()=>{$('rotatePrompt').classList.add('hidden');});
       $('touchMoreButton')?.addEventListener('click',()=>{const panel=$('touchExtras'),open=panel.hidden;panel.hidden=!open;$('touchMoreButton').setAttribute('aria-expanded',String(open));input.pointerFire=input.fire=input.shiftFire=false;});
-      const arena=$('arenaSelect');if(arena){for(const value of [...ARENAS,{id:'black-friday',name:'Black Friday · Department Store District'}]){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{if(arena.value==='black-friday'){setOperation(OPERATIONS.findIndex(op=>op.id==='black-friday'));return;}state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}setOperation(currentOp().id==='black-friday'?0:state.operation);});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
+      const arena=$('arenaSelect');if(arena){for(const value of [...ARENAS,{id:'black-friday',name:'Black Friday · Department Store District'},{id:'stadium',name:'Memorial Stadium · Stadium Lockdown'}]){const option=document.createElement('option');option.value=value.id;option.textContent=value.name;arena.append(option);}arena.value=state.arenaId;arena.addEventListener('change',()=>{if(['black-friday','stadium'].includes(arena.value)){setOperation(OPERATIONS.findIndex(op=>op.id===arena.value));return;}state.arenaId=arena.value;try{localStorage.setItem('neon-breach-arena',state.arenaId);}catch{}setOperation(currentOp().environment?0:state.operation);});$('arenaDescription').textContent=ARENAS.find(a=>a.id===state.arenaId).description;}
 
       // Board on touchdown before movement can hide the proximity button.
       $('vehicleButton')?.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();toggleVehicle();});
@@ -1023,7 +1023,7 @@ let accountCheckPending=true;
       const city=createCityLife(state.arenaId,(x,y)=>canMove(x,y,.25)&&!coverAt(x,y),CAR_SPAWNS);state.civilians=city.civilians;state.gunShop=city.shop;
       state.nightVision=false;$('nightVisionButton').textContent='NVG OFF';$('nightVisionButton').setAttribute('aria-pressed','false');
       state.activeOperation=arenaOperation(OPERATIONS[state.operation],state.arenaId);
-      document.querySelector('.brand-lockup span').textContent=currentOp().id==='black-friday'?'PHILADELPHIA · DEPARTMENT STORE DISTRICT':`ABUJA · ${ARENAS.find(a=>a.id===state.arenaId).name.toUpperCase()}`;
+      document.querySelector('.brand-lockup span').textContent=currentOp().location||(currentOp().id==='black-friday'?'PHILADELPHIA · DEPARTMENT STORE DISTRICT':`ABUJA · ${ARENAS.find(a=>a.id===state.arenaId).name.toUpperCase()}`);
       const stages=missionStages();
       const resumeStage=saved?Math.max(0,Math.min(stages.length-1,Number(saved.wave||1)-1)):0;
       resetPlayer();
@@ -1037,7 +1037,7 @@ let accountCheckPending=true;
         if(!state.autoLock)setAutoLock(true,false,false);
       }
       if(!saved&&state.daily?.rules?.weaponLock!=null)equipWeapon(state.daily.rules.weaponLock,true);
-      const vehicleHp=perkUnlocked('hull')?perkApply('hull').vehicleHp:100;Object.assign(state,{mode:'playing',wave:resumeStage+1,wavePhase:'mission',waveTimer:0,pending:[],spawnTimer:0,initialWaveCount:1,enemies:[],projectiles:[],pickups:[],particles:[],tracers:[],corpses:[],bloodDecals:[],brokenGlass:new Set(),cars:(currentOp().id==='black-friday'?[{x:24,y:33,dir:-Math.PI/2,color:'#263a48',kind:'taxi',name:'DISTRICT SEDAN'},{x:20,y:24,dir:0,color:'#8c2924',kind:'taxi',name:'PARKED SEDAN'},{x:40,y:24,dir:Math.PI,color:'#c2aa7a',kind:'taxi',name:'DISTRICT SEDAN'},{x:24,y:6,dir:Math.PI/2,color:'#374e62',kind:'bus',name:'CITY BUS'}]:CAR_SPAWNS).map((car,index)=>({...car,index,occupied:false,speed:0,hp:vehicleIntegrity(car.kind,vehicleHp),maxHp:vehicleIntegrity(car.kind,vehicleHp),boost:100,engineTimer:0,steer:0,groundOffset:0})),totalTime:saved?Number(saved.elapsed_seconds||0):0,announcementTimer:0,messageTimer:0,screenShake:0,muzzle:0,melee:0,musicTimer:.2,musicStep:0,slowMo:0,hitStop:0,eliteSpawned:false,objective:stages[resumeStage].objective,objectiveTarget:[...stages[resumeStage].target],missionStage:resumeStage,missionHold:stages[resumeStage].hold||22,missionSpawnStep:0,missionProgress:0,commsTimer:0,commander:null,extractionArmed:false,tutorialStep:saved?99:0,threatPulse:0,takedowns:saved?Number(saved.takedowns||0):0,roadkills:saved?Number(saved.roadkills||0):0,shieldFlash:0,armorFlash:0,squadAlert:0,lockTarget:null,destroyNodes:[],finisherCam:null,comboPeak:1,damageTaken:0,lastMedals:[]});
+      const vehicleHp=perkUnlocked('hull')?perkApply('hull').vehicleHp:100;Object.assign(state,{mode:'playing',wave:resumeStage+1,wavePhase:'mission',waveTimer:0,pending:[],spawnTimer:0,initialWaveCount:1,enemies:[],projectiles:[],pickups:[],particles:[],tracers:[],corpses:[],bloodDecals:[],brokenGlass:new Set(),cars:(currentOp().vehicles||(currentOp().id==='black-friday'?[{x:24,y:33,dir:-Math.PI/2,color:'#263a48',kind:'taxi',name:'DISTRICT SEDAN'},{x:20,y:24,dir:0,color:'#8c2924',kind:'taxi',name:'PARKED SEDAN'},{x:40,y:24,dir:Math.PI,color:'#c2aa7a',kind:'taxi',name:'DISTRICT SEDAN'},{x:24,y:6,dir:Math.PI/2,color:'#374e62',kind:'bus',name:'CITY BUS'}]:CAR_SPAWNS)).map((car,index)=>({...car,index,occupied:false,speed:0,hp:vehicleIntegrity(car.kind,vehicleHp),maxHp:vehicleIntegrity(car.kind,vehicleHp),boost:100,engineTimer:0,steer:0,groundOffset:0})),totalTime:saved?Number(saved.elapsed_seconds||0):0,announcementTimer:0,messageTimer:0,screenShake:0,muzzle:0,melee:0,musicTimer:.2,musicStep:0,slowMo:0,hitStop:0,eliteSpawned:false,objective:stages[resumeStage].objective,objectiveTarget:[...stages[resumeStage].target],missionStage:resumeStage,missionHold:stages[resumeStage].hold||22,missionSpawnStep:0,missionProgress:0,commsTimer:0,commander:null,extractionArmed:false,tutorialStep:saved?99:0,threatPulse:0,takedowns:saved?Number(saved.takedowns||0):0,roadkills:saved?Number(saved.roadkills||0):0,shieldFlash:0,armorFlash:0,squadAlert:0,lockTarget:null,destroyNodes:[],finisherCam:null,comboPeak:1,damageTaken:0,lastMedals:[]});
       if(saved){player.health=Math.max(1,Number(saved.health||100));player.shield=Math.max(0,Number(saved.shield??50));player.armor=Math.max(0,Number(saved.armor??100));player.score=Number(saved.score||0);player.kills=Number(saved.kills||0);player.shots=Number(saved.shots||0);player.hits=Number(saved.hits||0);equipWeapon(Number(saved.weapon_index||0),true);campaignCloud.id=Number(saved.id);}else campaignCloud.id=null;
       applyPerks(!saved);
       clearMenuFocus();
@@ -2741,7 +2741,7 @@ let accountCheckPending=true;
     document.querySelectorAll('[data-time]').forEach(btn=>btn.addEventListener('click',()=>setMissionTime(btn.dataset.time)));
     // Operation cards for the ops screen.
     OPERATIONS.forEach((op,index)=>{
-      if(op.id==='black-friday')return; // Dedicated mission arena, never a difficulty or generic objective choice.
+      if(op.environment)return; // Dedicated mission arena, never a difficulty or generic objective choice.
       const button=document.createElement('button');
       button.type='button';
       button.className='op-card'+(index===0?' active':'');
@@ -2895,7 +2895,7 @@ let accountCheckPending=true;
     else window.__NEON_3D__.fail(new Error('WebGL2 context unavailable'));
     if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
     let preferredTime='day',preferredAutoLock=true,preferredGore=true,preferredOperation=0;try{preferredTime=localStorage.getItem('neon-breach-time')||'day';preferredAutoLock=localStorage.getItem('neon-breach-auto-lock')!=='off';preferredGore=localStorage.getItem('neon-breach-gore')!=='off';preferredOperation=Number(localStorage.getItem('neon-breach-operation')||0);}catch{}
-    if(new URLSearchParams(location.search).get('operation')==='black-friday')preferredOperation=OPERATIONS.findIndex(op=>op.id==='black-friday');
+    {const requested=new URLSearchParams(location.search).get('operation');const index=OPERATIONS.findIndex(op=>op.id===requested);if(index>=0)preferredOperation=index;}
     // Join party via shared link ?party=CODE
     try{
       const partyParam=new URLSearchParams(location.search).get('party');

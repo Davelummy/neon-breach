@@ -1,3 +1,4 @@
+import {STADIUM,STADIUM_OPERATION,stadiumCellHeight} from './stadium-data.js';
 import {BLACK_FRIDAY_OPERATION,BLACK_FRIDAY_RULES,blackFridayRect} from './black-friday-data.js';
 import {BLACK_FRIDAY_BUILDINGS} from './black-friday-layout.js';
 // World data: map layout, enemy roster, weapons, missions, spawn tables.
@@ -40,7 +41,7 @@ export function separatedSpawn(point,occupied,minDistance=3){
   }return null;
 }
 export function arenaOperation(operation,arenaId){
-  if(operation.id==='black-friday')return {...operation,stages:operation.stages.map(s=>({...s}))};
+  if(operation.environment)return {...operation,stages:operation.stages.map(s=>({...s}))};
   const regions=arenaId==='jabi-lake'?[[36,12],[12,12],[36,36],[12,36]]:arenaId==='millennium-park'?[[12,36],[12,12],[36,12],[36,36]]:[[36,12],[12,12],[12,36],[36,36]];
   const translate=(point,centre)=>nearestOpenPoint([point[0]-12+centre[0],point[1]-12+centre[1]]);
   return {...operation,stages:operation.stages.map((stage,index)=>{
@@ -52,9 +53,9 @@ export function arenaOperation(operation,arenaId){
 }
 let activeArenaId='city-gate';
 let activeOperationId=null;const blackFridayHeights=new Map();
-export function cellWallHeight(x,y){return activeOperationId==='black-friday'?(blackFridayHeights.get(`${Math.floor(x)},${Math.floor(y)}`)||WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0):(WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0);}
+export function cellWallHeight(x,y){return ['black-friday','stadium'].includes(activeOperationId)?(blackFridayHeights.get(`${Math.floor(x)},${Math.floor(y)}`)||WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0):(WALL_HEIGHTS[map[Math.floor(y)]?.[Math.floor(x)]]||0);}
 // Vehicles can ram light cover aside; knocked covers stop colliding until the next deployment.
-export function coverAt(x,y){if(activeOperationId==='black-friday')return undefined;return ARENA_COVERS[activeArenaId].find(c=>!c.knocked&&Math.abs(x-c.x)<=c.w/2&&Math.abs(y-c.y)<=c.d/2);}
+export function coverAt(x,y){if(['black-friday','stadium'].includes(activeOperationId))return undefined;return ARENA_COVERS[activeArenaId].find(c=>!c.knocked&&Math.abs(x-c.x)<=c.w/2&&Math.abs(y-c.y)<=c.d/2);}
 export function resetKnockedCovers(){for(const covers of Object.values(ARENA_COVERS))for(const cover of covers)delete cover.knocked;}
 export function supportHeight(x,y,brokenGlass=new Set()){
   const ix=Math.floor(x),iy=Math.floor(y),type=map[iy]?.[ix];
@@ -178,6 +179,7 @@ const BOSS_ABILITIES = new Set(['shockwave','cloak','slam']);
 // sight*: AI sight range · noiseMult: gunfire alert · pistolNightBonus: damage mult
 const OP_RULES = {
   'black-friday':BLACK_FRIDAY_RULES,
+  stadium:{...BLACK_FRIDAY_RULES,sightDay:24,sightNight:16},
   'first-strike': {
     forceTime: null, sightDay: 13.2, sightNight: 9.1, noiseMult: 1, stealth: false,
     pistolNightBonus: 1, vehicleStage: -1, nightVision: false,
@@ -380,7 +382,7 @@ const OPERATIONS = [
   }
 ];
 
-OPERATIONS.push(BLACK_FRIDAY_OPERATION);
+OPERATIONS.push(BLACK_FRIDAY_OPERATION,STADIUM_OPERATION);
 
 const MISSION_CONDITIONS = {
   day: { label:'DAYLIGHT', clock:'13:40', condition:'HIGH VISIBILITY', brief:'Clear sightlines, warm sunlight and longer combat range.' },
@@ -408,6 +410,11 @@ function restoreMapBase() {
 
 function applyOperationLayout(opId,arenaId='city-gate') {
   restoreMapBase();
+  if(opId==='stadium'){
+    activeOperationId=opId;MAP_W=STADIUM.width;MAP_H=STADIUM.height;
+    map.splice(0,map.length,...Array.from({length:MAP_H},(_,y)=>Array.from({length:MAP_W},(_,x)=>{const h=stadiumCellHeight(x+.5,y+.5);if(h)blackFridayHeights.set(`${x},${y}`,h);return h?2:0;})));
+    return;
+  }
   if(opId==='black-friday'){
     activeOperationId=opId;MAP_W=96;MAP_H=48;map.splice(0,map.length,...Array.from({length:MAP_H},(_,y)=>Array.from({length:MAP_W},(_,x)=>x===0||y===0||x===MAP_W-1||y===MAP_H-1?1:0)));
     for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++)map[y][x]=0;
