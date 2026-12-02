@@ -167,10 +167,11 @@ export class AudioSystem {
     if (!this.ctx || this.muted()) return;
     this.resume();
     if (!interrupt && this.ctx.currentTime < (this._voiceBusyUntil || 0)) return;
+    const request = this._voiceRequest = (this._voiceRequest || 0) + 1;
     this._voiceBusyUntil = this.ctx.currentTime + .8; // hold the channel while the fetch/decode runs
     try {
       const buf = await this._voiceBuffer(name);
-      if (this.muted()) return;
+      if (request !== this._voiceRequest || this.muted()) return;
       if (interrupt) { try { this._voiceSrc?.stop(); } catch {} }
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
@@ -184,7 +185,7 @@ export class AudioSystem {
       this._voiceSrc = src;
       this._voiceBusyUntil = this.ctx.currentTime + buf.duration + .3;
     } catch {
-      this._voiceBusyUntil = 0; // missing/undecodable file: free the channel
+      if (request === this._voiceRequest) this._voiceBusyUntil = 0; // missing/undecodable file: free the channel
     }
   }
 

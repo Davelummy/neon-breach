@@ -1243,7 +1243,13 @@ let accountCheckPending=true;
     function missionStages(){return currentOp().stages;}
 
     function spawnMissionSquad(def){
-      if(def.squad?.length){spawnStorySquad([...def.squad,...encounterExtras(def.squad)]);if(def.type==='hvt')state.commander=state.enemies.find(e=>e.commander)||null;}
+      if(!def.squad?.length)return;
+      const first=state.enemies.length;
+      spawnStorySquad([...def.squad,...encounterExtras(def.squad)]);
+      if(def.clearBeforeUse){
+        for(const enemy of state.enemies.slice(first))enemy.objectiveGuard=def.objective;
+      }
+      if(def.type==='hvt')state.commander=state.enemies.find(e=>e.commander)||null;
     }
 
     function armDestroyNodes(def){
@@ -1303,6 +1309,7 @@ let accountCheckPending=true;
       showComms(op.story?'Ada':'Command',(resumed?`Resume phase ${stage+1}: ${def.objective.toLowerCase()}.`:def.comms)+nvgIntro,5.4);
       if(state.timeOfDay==='night'&&!resumed)showMessage('NIGHT · NVG OFF · B / MORE → NVG');
       spawnMissionSquad(def);
+      if(def.squad?.length){audio?.wave();audio?.say('breach-inbound');}
       seedSupplies(def);
       updateNightVision();
     }
@@ -1313,8 +1320,9 @@ let accountCheckPending=true;
       state.missionStage=stage;state.wave=stage+1;state.missionProgress=0;state.objective=def.objective;state.objectiveTarget=[...def.target];
       if(def.type==='defend'){state.missionHold=def.hold;state.missionSpawnStep=0;}
       if(def.type==='destroy')armDestroyNodes(def);else state.destroyNodes=[];
-      audio?.wave();audio?.say('breach-inbound');showAnnouncement(def.title,def.objective,2.2);showComms(currentOp().story?'Ada':'Command',def.comms,5.2);player.shield=Math.min(player.maxShield,player.shield+12);player.armor=Math.min(player.maxArmor,player.armor+8);player.reserve=Math.min(Math.ceil(weaponConfig().reserve*1.5),player.reserve+Math.ceil(weaponConfig().mag*.6));
+      showAnnouncement(def.title,def.objective,2.2);showComms(currentOp().story?'Ada':'Command',def.comms,5.2);player.shield=Math.min(player.maxShield,player.shield+12);player.armor=Math.min(player.maxArmor,player.armor+8);player.reserve=Math.min(Math.ceil(weaponConfig().reserve*1.5),player.reserve+Math.ceil(weaponConfig().mag*.6));
       spawnMissionSquad(def);
+      if(def.squad?.length){audio?.wave();audio?.say('breach-inbound');}
       seedSupplies(def);
       maybeStageVehicle(stage);
       saveCampaign('active',true);
@@ -1328,14 +1336,17 @@ let accountCheckPending=true;
       state.wavePhase='complete';
       state.waveTimer=2.5;
       state.missionProgress=1;
-      audio?.say('mission-complete');
       showAnnouncement('MISSION COMPLETE',currentOp().name,2.4);
       showComms('Ada',currentOp().debriefComms,4.5);
     }
 
+    function missionGuards(stage){
+      return stage?.clearBeforeUse?state.enemies.filter(enemy=>!enemy.dead&&enemy.objectiveGuard===stage.objective).length:0;
+    }
+
     function nearbyMissionAction(){
       const stage=missionStages()[state.missionStage];
-      if(state.wavePhase!=='mission'||player.carIndex>=0||stage?.type!=='interact')return null;
+      if(state.wavePhase!=='mission'||player.carIndex>=0||stage?.type!=='interact'||missionGuards(stage))return null;
       return Math.hypot(player.x-stage.target[0],player.y-stage.target[1])<stage.radius?stage:null;
     }
 
@@ -1356,7 +1367,7 @@ let accountCheckPending=true;
       }else if(def.type==='defend'){
         const holding=dist<(def.radius||2.25);if(holding)state.missionHold=Math.max(0,state.missionHold-dt);state.missionProgress=1-state.missionHold/def.hold;
         const reinforcements=def.reinforcements||[];
-        if(state.missionSpawnStep<reinforcements.length&&state.missionHold<=reinforcements[state.missionSpawnStep].at){const squad=reinforcements[state.missionSpawnStep].squad;spawnStorySquad([...squad,...encounterExtras(squad)],true);state.missionSpawnStep++;showComms('Ada',def.transport?'More patrols are closing on the bus. Keep the crossing clear.':'More patrols are approaching. Stay close to the objective.',3.6);}
+        if(state.missionSpawnStep<reinforcements.length&&state.missionHold<=reinforcements[state.missionSpawnStep].at){const squad=reinforcements[state.missionSpawnStep].squad;spawnStorySquad([...squad,...encounterExtras(squad)],true);state.missionSpawnStep++;audio?.wave();audio?.say('breach-inbound');showComms('Ada',def.transport?'More patrols are closing on the bus. Keep the crossing clear.':'More patrols are approaching. Stay close to the objective.',3.6);}
         if(!holding&&state.missionHold<def.hold-.5&&state.messageTimer<=0)showMessage('Return to the objective zone');if(state.missionHold<=0)advanceMission();
       }else if(def.type==='destroy'){
         const nodes=state.destroyNodes;const live=nodes.filter(n=>!n.dead);const total=Math.max(1,nodes.length);
@@ -1791,6 +1802,10 @@ let accountCheckPending=true;
       if(e.dead)return;e.dead=true;const spec=ENEMY_TYPES[e.type];pushKillFeed(e,method);player.kills++;player.combo=Math.min(8,player.combo+1);player.comboTimer=3.2;state.comboPeak=Math.max(state.comboPeak,player.combo);
       const wallet=readWallet(interfaceStorage,accountUser()?.id);wallet.credits=Math.min(1000000,wallet.credits+20);saveWallet(wallet);
       const methodBonus=method==='takedown'?1.4:method==='roadkill'?1.3:method==='headshot'?1.2:1,eliteBonus=e.elite?1.75:1,gain=Math.round(spec.score*player.combo*(critical?1.25:1)*methodBonus*eliteBonus);player.score+=gain;audio?.kill();$('combo').innerHTML=`<b>x${player.combo} CHAIN</b><small>${e.elite?'ELITE // ':''}${method.toUpperCase()} +${gain}</small>`;$('combo').classList.add('show');
+      if(e.objectiveGuard===state.objective&&!missionGuards(missionStages()[state.missionStage])){
+        audio?.say('sector-clear',true);
+        showMessage('AREA CLEAR · USE THE OBJECTIVE');
+      }
       if(e.commander){const hvt=missionStages().find(s=>s.type==='hvt');audio?.say('hvt-down');showAnnouncement('HVT NEUTRALIZED',`${hvt?.title||'TARGET'} // CONFIRMED`,1.5);showComms('ARES COMMAND',hvt?.confirmComms||'Target confirmed down. Move to your next objective immediately.',4.6);state.screenShake=1;}
       else if(e.elite){showMessage(`ELITE ${spec.name} ELIMINATED`);state.screenShake=Math.max(state.screenShake,.7);}
       if(state.gore){spawnBlood(e.x,e.y,e.elite?2.2:1.55);state.bloodDecals.push({x:e.x+(Math.random()-.5)*.16,y:e.y+(Math.random()-.5)*.16,z:e.z||GROUND_HEIGHT,size:(e.elite?.5:.34)+Math.random()*.18,alpha:.72});if(state.bloodDecals.length>36)state.bloodDecals.shift();}
@@ -1978,7 +1993,7 @@ let accountCheckPending=true;
       if(car.destroyed)return;car.hp=Math.max(0,car.hp-amount);state.screenShake=Math.max(state.screenShake,.35);if(car.hp>0)return;
       car.destroyed=true;car.speed=0;spawnDeathParticles(car.x,car.y,'#ff8c57');audio?.explosion();rumble(1,1,240);
       for(let n=0;n<18;n++)pushParticle({x:car.x+(Math.random()-.5),y:car.y+(Math.random()-.5)*.7,z:.35,vx:(Math.random()-.5)*4,vy:(Math.random()-.5)*4,vz:1+Math.random()*2.2,gravity:2.5,life:.6+Math.random()*.8,max:1.4,color:n%3===0?'#55534e':n%2?'#ff9a32':'#ffdf87'});
-      if(car.occupied){car.occupied=false;player.carIndex=-1;startGameplayRadio();for(let n=0;n<16;n++){const a=car.dir+n*TAU/16,ex=car.x+Math.cos(a)*1.6,ey=car.y+Math.sin(a)*1.6;if(canMove(ex,ey,.24)&&!carBlocked(ex,ey,.24,car.index)){player.x=ex;player.y=ey;break;}}player.z=GROUND_HEIGHT;}
+      if(car.occupied){audio?.say('vehicle-lost',true);car.occupied=false;player.carIndex=-1;startGameplayRadio();for(let n=0;n<16;n++){const a=car.dir+n*TAU/16,ex=car.x+Math.cos(a)*1.6,ey=car.y+Math.sin(a)*1.6;if(canMove(ex,ey,.24)&&!carBlocked(ex,ey,.24,car.index)){player.x=ex;player.y=ey;break;}}player.z=GROUND_HEIGHT;}
       // Mark the wreck first: chain reactions terminate, even with overlapping cars.
       for(const enemy of state.enemies){if(enemy.dead)continue;const damage=blastDamage(Math.hypot(enemy.x-car.x,enemy.y-car.y));if(damage&&lineOfSight(car.x,car.y,enemy.x,enemy.y)){enemy.hp-=damage;enemy.hitFlash=.2;if(enemy.hp<=0)killEnemy(enemy,false,'explosion');}}
       for(const other of state.cars){if(other===car||other.destroyed)continue;const damage=blastDamage(Math.hypot(other.x-car.x,other.y-car.y));if(damage&&lineOfSight(car.x,car.y,other.x,other.y))damageVehicle(other,damage,playerCredit);}
@@ -2222,7 +2237,8 @@ let accountCheckPending=true;
       $('ammoLine').style.opacity=car?'0':'1';$('weaponSlots').style.opacity=car?'0':'1';
       document.querySelectorAll('.weapon-slot').forEach((slot,index)=>{slot.classList.toggle('active',index===player.weaponIndex);slot.classList.toggle('locked',!weaponUnlocked(index));slot.textContent=`${index+1} ${WEAPONS[index].short}`;});
       const remaining=state.enemies.length+state.pending.length,stages=missionStages(),stage=stages[state.missionStage]||stages[0],objectiveTarget=state.objectiveTarget||stage.target,objectiveDistance=Math.hypot(objectiveTarget[0]-player.x,objectiveTarget[1]-player.y);$('waveLabel').textContent=`PHASE ${String(state.missionStage+1).padStart(2,'0')} / ${String(stages.length).padStart(2,'0')} · ${stage.code}`;$('enemyLabel').textContent=`HOSTILES ${String(remaining).padStart(2,'0')}`;$('missionLabel').textContent=`OBJECTIVE // ${state.objective}`;$('waveFill').style.width=`${Math.max(0,Math.min(100,state.missionProgress*100))}%`;$('objectiveDistance').textContent=stage.type==='defend'?`UPLINK // ${Math.round(state.missionProgress*100)}%`:stage.type==='hvt'&&state.commander?`TARGET // ${Math.ceil(Math.max(0,state.commander.hp))} ARMOR`:`OBJECTIVE // ${Math.ceil(objectiveDistance)}M`;$('objectiveDistance').style.opacity=state.wavePhase==='complete'?'0':'.88';
-      const directive=missionInstruction(stage,objectiveDistance,state.missionHold,state.destroyNodes.reduce((n,node)=>n+!node.dead,0),!!car);
+      const guards=missionGuards(stage);
+      const directive=guards?`Clear the guard squad · ${guards} left`:missionInstruction(stage,objectiveDistance,state.missionHold,state.destroyNodes.reduce((n,node)=>n+!node.dead,0),!!car);
       let angle=normAngle(Math.atan2(objectiveTarget[1]-player.y,objectiveTarget[0]-player.x)-player.dir);
       const direction=Math.abs(angle)<.35?'Ahead':Math.abs(angle)>2.5?'Behind you':angle>0?'Right':'Left';
       const instruction=$('missionInstruction'),instructionText=`${state.missionStage+1}/${stages.length} · ${directive} · ${direction} · ${Math.ceil(objectiveDistance)}m`;

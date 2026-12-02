@@ -14,8 +14,15 @@ test('all arena/mission combinations retain reachable objectives and vehicle bea
   for(const arena of ARENAS)for(const op of OPERATIONS){
     applyOperationLayout(op.id,arena.id);const start=(op.spawn||[11.5,18.5]).map(Math.floor);assert.equal(map[start[1]][start[0]],0,'mission spawn must be open');const reachable=new Set([start.join(',')]),queue=[start];
     for(let n=0;n<queue.length;n++){const [x,y]=queue[n];for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,key=`${nx},${ny}`;if(map[ny]?.[nx]===0&&!reachable.has(key)){reachable.add(key);queue.push([nx,ny]);}}}
-    for(const stage of arenaOperation(op,arena.id).stages){
+    const mission=arenaOperation(op,arena.id);
+    assert.equal(mission.stages.filter(stage=>stage.clearBeforeUse).length,1);
+    for(const stage of mission.stages){
       const points=[stage.target,...(stage.nodes||[]).map(node=>[node.x,node.y])];
+      if(stage.clearBeforeUse){
+        assert.equal(stage.type,'interact');
+        assert.ok(stage.squad.length>=3);
+        points.push(...stage.squad.map(([,x,y])=>[x,y]));
+      }
       if(stage.transport){
         const [[x,y],[endX,endY]]=stage.transport;
         for(let t=0;t<=1;t+=.02)points.push([x+(endX-x)*t,y+(endY-y)*t]);

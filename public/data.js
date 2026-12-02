@@ -42,12 +42,12 @@ export function separatedSpawn(point,occupied,minDistance=3){
 }
 const arenaStories = {
   'city-gate': {
-    name:'The Closed Gate', purpose:'Voss has blocked a hospital convoy at City Gate. Recover his toll records and reopen the road.',
+    name:'The Closed Gate', purpose:'A hospital bus is stuck at City Gate. Voss is waving through empty trucks while patients wait. Find out what those trucks are carrying and get the bus through.',
     ending:'The hospital convoy is through. The toll records identify a courier waiting in Millennium Park.',
     steps:[
       ['reach','Find the convoy','Reach the checkpoint approach',[36.5,12.5],'The driver says paying vehicles are being waved through. Check the gate office.'],
-      ['interact','The toll records','Recover the toll records',[5.35,4.45],'The gate log proves Voss is selling passage. Take a copy.'],
-      ['interact','Open the crossing','Release the gate controls',[36.5,24.5],'I have the records. Release the controls so the hospital bus can cross.'],
+      ['interact','The toll records','Recover the toll records',[5.35,4.45],'Those trucks aren’t empty. They’re carrying supplies stripped from the hospital. Get that log before Voss’s crew can wipe it.'],
+      ['interact','Open the crossing','Secure and release the gate controls',[36.5,24.5],'The driver can see the exit, but Voss’s shield team has taken the gate controls. Clear them and lift the barrier.'],
       ['defend','Clear passage','Protect the convoy crossing',[36.5,36.5],'The bus is moving. Keep the crossing clear until it gets out.']
     ], transport:[[36.5,29.5],[36.5,44.5]]
   },
@@ -56,8 +56,8 @@ const arenaStories = {
     ending:'The rescue team has the courier. His ledger points to an Aegis departure at Jabi Lake.',
     steps:[
       ['interact','Missed handoff','Check the bag near the fountain',[12.5,9.5],'The meeting spot is empty. Check the abandoned bag.'],
-      ['interact','The shelter','Check the courier’s shelter',[5.5,6.5],'His radio log mentions a maintenance shelter. Check inside.'],
-      ['interact','The hidden ledger','Recover the ledger from the garden cache',[12.5,36.5],'The courier is hurt. He hid the ledger near the south gardens.'],
+      ['interact','The shelter','Check the courier’s shelter',[5.5,6.5],'The last call on this radio is from the courier himself. He sent Aegis to the wrong fountain. He’s hiding in the maintenance shelter.'],
+      ['interact','The hidden ledger','Clear the gardens and retrieve the ledger',[12.5,36.5],'The courier stayed behind to draw the search team away from the ledger. Their sweep has just reached the south gardens. Get there first.'],
       ['defend','Rescue beacon','Protect the courier until rescue arrives',[5.5,6.5],'The ledger is secure. Get back to the shelter and keep the rescue approach clear.']
     ]
   },
@@ -66,9 +66,9 @@ const arenaStories = {
     ending:'The remaining Abuja checkpoints are open. The evacuation route is back under civilian control.',
     steps:[
       ['reach','Watch the waterfront','Reach the waterfront lookout',[36.5,12.5],'The ledger puts the handoff at the waterfront. Look for the departure crew.'],
-      ['interact','The handoff','Read the departure manifest',[36.5,24.5],'The crew moved the keys to the southern exchange point. Check the manifest for its exact location.'],
+      ['interact','The handoff','Read the departure manifest',[36.5,24.5],'The manifests list a final shipment: the checkpoint keys. Once the crew disconnects them, the gates fail shut across the district.'],
       ['defend','Intercept the exchange','Secure the waterfront exchange',[36.5,36.5],'The escort is coming back. Hold the exchange point while I isolate the access keys.'],
-      ['interact','Release the checkpoints','Unlock the evacuation routes',[43.5,36.5],'Use the keys at the waterfront control station. Every remaining checkpoint is tied to it.']
+      ['interact','Release the checkpoints','Secure the station and unlock the routes',[43.5,36.5],'The last escort has fallen back to the control station. Get past them and open every checkpoint from here.']
     ]
   },
   'black-friday': {
@@ -76,8 +76,8 @@ const arenaStories = {
     ending:'The rescue bus has cleared Main Street. The transfer manifest lists Memorial Stadium as the next holding site.',
     steps:[
       ['reach','The employee’s signal','Reach the storefront awning',[33.3,21],'The employee left the transfer records at the storefront. Follow the red awning.'],
-      ['interact','Transfer manifest','Recover the transfer manifest',[33.3,21],'The manifest names another holding site. Copy it before opening the release controls.'],
-      ['interact','Release the shoppers','Unlock the holding point',[24,30],'The shoppers can leave through Main Street once you release the doors.'],
+      ['interact','Transfer manifest','Recover the transfer manifest',[33.3,21],'The transfer is already underway. The same names appear twice, once as shoppers and again as cargo. Copy the manifest.'],
+      ['interact','Release the shoppers','Clear the controls and release the shoppers',[24,30],'The employee is keeping the shoppers together in the stockroom. Aegis is coming to take them. Clear the street-side controls and let them out.'],
       ['destroy','Break the street lockdown','Disable the roadblock relays',[24,24],'The rescue bus needs Main Street clear. Disable the marked relays.'],
       ['defend','Get them out','Protect the rescue bus',[72,42],'The bus is moving along the outer road. Keep the exit clear.']
     ], transport:[[62,42],[90,42]]
@@ -87,16 +87,26 @@ const arenaStories = {
     ending:'The rescue bus is clear. Ada broadcasts the recovered orders over the stadium channel so residents know where to evacuate.',
     steps:[
       ['reach','South tunnel','Enter the stadium through the south tunnel',[48,49],'The recording will prove who ordered the false broadcast. Enter through the south tunnel.'],
-      ['interact','Recorded orders','Copy the broadcast recording',[48,36],'Copy the orders before you interrupt the signal.'],
+      ['interact','Recorded orders','Copy the broadcast recording',[48,36],'That familiar voice on the PA is a stolen recording. The orders behind it are still on the midfield terminal. Get them before the crew erases them.'],
       ['destroy','Dead air','Disable the broadcast relays',[48,36],'We have the recording. Shut down the transmitters so nobody else follows the false instructions.'],
-      ['interact','Open the north gate','Release the north evacuation gate',[48,10],'Bring the north exit online. The rescue bus is waiting on the outer road.'],
+      ['interact','Open the north gate','Clear the north gate and open the exit',[48,10],'The crew cut power to the south tunnel. The north gate still has a manual override. Their last squad is waiting there.'],
       ['defend','The last bus','Protect the rescue bus on the outer road',[75,7],'Cover the bus until it reaches the northeast exit.']
     ], transport:[[65,7],[87,7]]
   }
 };
 
+// Each ambush uses the arena's own approaches rather than a shared wave layout.
+const storyAmbushes = {
+  'city-gate': {2: [['warden',36.5,20.5],['specter',32.5,24.5],['wraith',40.5,27.5]]},
+  'millennium-park': {2: [['wraith',8.5,36.5],['stalker',12.5,42.5],['specter',16.5,36.5]]},
+  'jabi-lake': {3: [['warden',42.5,33.5],['raven',38.5,36.5],['specter',44.5,41.5]]},
+  'black-friday': {2: [['warden',24.5,25.5],['stalker',24.5,35.5],['specter',20.5,24.5]]},
+  stadium: {3: [['warden',48.5,15.5],['raven',44.5,7.5],['stalker',52.5,9.5]]}
+};
+
 function applyArenaStory(operation, arenaId){
-  const story=arenaStories[operation.environment || arenaId];
+  const storyId=operation.environment || arenaId;
+  const story=arenaStories[storyId];
   if(!story)return operation;
   const stages=story.steps.map(([type,title,objective,point,comms],index)=>{
     const source=operation.stages[index];
@@ -105,15 +115,20 @@ function applyArenaStory(operation, arenaId){
     const target=exactTarget?point:nearestOpenPoint(point)||point;
     const nearbySquad=(points)=>points.map(([enemy,x,y])=>[enemy,...(nearestOpenPoint([x,y]) || target)]);
     const stage={type, title, objective:objective.toUpperCase(), target, comms, code:source.code, radius:2.25};
-    if(type==='interact')stage.prop=/recover|copy|read|bag/i.test(objective)?'evidence':'terminal';
+    if(type==='interact')stage.prop=/recover|retrieve|copy|read|bag/i.test(objective)?'evidence':'terminal';
+    const ambush=storyAmbushes[storyId]?.[index];
+    if(ambush)return {...stage,clearBeforeUse:true,squad:nearbySquad(ambush)};
     if(type==='destroy')return {...stage,nodes:source.nodes,squad:source.squad};
     if(type==='defend'){
       const transport=index===story.steps.length-1?story.transport:undefined;
-      return {...stage,radius:5.5,hold:20,transport,
+      return {...stage,radius:5.5,hold:36,transport,
         squad:nearbySquad([['specter',target[0]+4,target[1]-6],['wraith',target[0]-6,target[1]+3]]),
-        reinforcements:[{at:11,squad:nearbySquad([['warden',target[0]+7,target[1]+2],['stalker',target[0]-4,target[1]-7]])}]};
+        reinforcements:[
+          {at:27,squad:nearbySquad([['wraith',target[0]+7,target[1]+2],['stalker',target[0]-4,target[1]-7]])},
+          {at:14,squad:nearbySquad([['warden',target[0]-7,target[1]+2],['specter',target[0]+5,target[1]+7]])}
+        ]};
     }
-    if(type==='reach' || index===0)stage.squad=nearbySquad([['wraith',target[0]+4,target[1]-5]]);
+    if(type==='reach' || index===0)stage.squad=nearbySquad([['wraith',target[0]+4,target[1]-5],['specter',target[0]-4,target[1]+3]]);
     return stage;
   });
   return {...operation,name:story.name,purpose:story.purpose,tagline:story.purpose,stages,
