@@ -14,12 +14,24 @@ export const ARENAS=[
   {id:'millennium-park',name:'Millennium Park',description:'Expanded park district · garden pockets, fountains and connected driving routes.',ground:0x546f45},
   {id:'jabi-lake',name:'Jabi Lake Waterfront',description:'Expanded waterfront district · lake-edge routes, boardwalks and long sightlines.',ground:0x837b66}
 ];
+export const FREEZING_FOG_ARENA = {
+  id:'freezing-fog', name:'City Gate · Freezing Fog',
+  description:'Restore the crossing beacon. The icy bridge is the direct route, and the western roads have better grip.',
+  ground:0x83949c
+};
+export const CAMPAIGN_ARENAS = [...ARENAS,FREEZING_FOG_ARENA];
+export const FOG_BRIDGE = {minX:34,maxX:39,minY:26,maxY:34};
+export function onFogBridge(arena,x,y){
+  return arena===FREEZING_FOG_ARENA.id && x>=FOG_BRIDGE.minX && x<=FOG_BRIDGE.maxX &&
+    y>=FOG_BRIDGE.minY && y<=FOG_BRIDGE.maxY;
+}
 export const WORLD_COVERS=[
   ...[[10.2,8.8,0],[13.8,15.2,0],[7.8,12.7,1],[16.2,11.1,1]].map(([x,y,turn])=>({x,y,w:turn?.24:1.35,d:turn?1.35:.24,height:.48,kind:'barrier'})),
   ...[[8.8,9.15],[14.9,9.2],[8.85,14.85],[15.05,14.8],[3.2,12.5],[20.75,13.8]].map(([x,y])=>({x:x+.14,y:y+.04,w:.9,d:.7,height:.93,kind:'crate'}))
 ];
 export const ARENA_COVERS={
   'city-gate':WORLD_COVERS,
+  'freezing-fog':WORLD_COVERS,
   'millennium-park':[[9,11.4],[14.8,13],[11.3,16],[12.7,6],[3.2,12.5],[20.75,13.8]].map(([x,y])=>({x,y,w:1.25,d:.5,height:.55,kind:'planter'})),
   'jabi-lake':[[9,11],[15,13],[11,16],[13,8],[3.2,12.5],[20.75,13.8]].map(([x,y])=>({x,y,w:1.2,d:.45,height:.45,kind:'bench'}))
 };
@@ -41,6 +53,15 @@ export function separatedSpawn(point,occupied,minDistance=3){
   }return null;
 }
 const arenaStories = {
+  'freezing-fog': {
+    name:'The Frozen Crossing', purpose:'A hospital convoy is stranded in freezing fog. Restore the bridge beacon and protect the bus as it crosses.',
+    ending:'The beacon held and the hospital bus reached the far side.',
+    steps:[
+      ['reach','Whiteout','Find the stalled convoy',[36.5,23.5],'Follow the road lights to the crossing. The bus is waiting on the near side.'],
+      ['interact','Crossing beacon','Clear the guards and restore the beacon',[36.5,35.5],'The beacon controls are on the far side. Use the bridge or circle west on the district roads.'],
+      ['defend','Safe passage','Cover the hospital bus',[36.5,30.5],'The driver can see the crossing again. Keep the bridge clear until the bus is through.']
+    ], transport:[[36.5,24.5],[36.5,38.5]]
+  },
   'city-gate': {
     name:'The Closed Gate', purpose:'A hospital bus is stuck at City Gate. Voss is waving through empty trucks while patients wait. Find out what those trucks are carrying and get the bus through.',
     ending:'The hospital convoy is through. The toll records identify a courier waiting in Millennium Park.',
@@ -97,6 +118,7 @@ const arenaStories = {
 
 // Each ambush uses the arena's own approaches rather than a shared wave layout.
 const storyAmbushes = {
+  'freezing-fog': {1: [['warden',36.5,38.5],['specter',32.5,36.5],['wraith',41.5,36.5]]},
   'city-gate': {2: [['warden',36.5,20.5],['specter',32.5,24.5],['wraith',40.5,27.5]]},
   'millennium-park': {2: [['wraith',8.5,36.5],['stalker',12.5,42.5],['specter',16.5,36.5]]},
   'jabi-lake': {3: [['warden',42.5,33.5],['raven',38.5,36.5],['specter',44.5,41.5]]},
@@ -512,7 +534,7 @@ function applyOperationLayout(opId,arenaId='city-gate') {
     for(const o of BLACK_FRIDAY_BUILDINGS){const r=blackFridayRect(o);for(let y=1;y<MAP_H-1;y++)for(let x=1;x<MAP_W-1;x++)if(x+.5>r.x-r.w/2&&x+.5<r.x+r.w/2&&y+.5>r.y-r.d/2&&y+.5<r.y+r.d/2){map[y][x]=2;blackFridayHeights.set(`${x},${y}`,Math.max(blackFridayHeights.get(`${x},${y}`)||0,r.h));}}
     return;
   }
-  activeArenaId=ARENAS.some(a=>a.id===arenaId)?arenaId:'city-gate';
+  activeArenaId=CAMPAIGN_ARENAS.some(a=>a.id===arenaId)?arenaId:'city-gate';
   for(let y=10;y<=13;y++)for(let x=10;x<=13;x++)map[y][x]=0;
   if(arenaId==='millennium-park'){
     for(const [x,y] of [[10,10],[13,10],[10,13],[13,13]])map[y][x]=6;
@@ -534,13 +556,13 @@ function applyOperationLayout(opId,arenaId='city-gate') {
   // Distinct outer neighbourhoods; leave roads and junctions completely clear.
   for(let y=26;y<46;y++)for(let x=2;x<46;x++){
     if(DRIVE_LANES.some(lane=>Math.abs(x+.5-lane)<3||Math.abs(y+.5-lane)<3))continue;
-    if(activeArenaId==='city-gate'&&x%12>=4&&x%12<=7&&y%12>=4&&y%12<=7)map[y][x]=2;
+    if(['city-gate','freezing-fog'].includes(activeArenaId)&&x%12>=4&&x%12<=7&&y%12>=4&&y%12<=7)map[y][x]=2;
     if(activeArenaId==='millennium-park'&&y%10===8&&x%10>=4&&x%10<=7)map[y][x]=6;
     if(activeArenaId==='jabi-lake'&&x>=39&&y>=27&&y<=32)map[y][x]=7;
   }
   for(let y=2;y<22;y++)for(let x=27;x<46;x++){
     if(DRIVE_LANES.some(lane=>Math.abs(x+.5-lane)<3||Math.abs(y+.5-lane)<3))continue;
-    if(activeArenaId==='city-gate'&&x%12>=4&&x%12<=7&&y%12>=4&&y%12<=7)map[y][x]=2;
+    if(['city-gate','freezing-fog'].includes(activeArenaId)&&x%12>=4&&x%12<=7&&y%12>=4&&y%12<=7)map[y][x]=2;
     if(activeArenaId==='millennium-park'&&x%10===8&&y%10>=4&&y%10<=7)map[y][x]=6;
     if(activeArenaId==='jabi-lake'&&x>=39&&y>=3&&y<=8)map[y][x]=7;
   }
@@ -561,7 +583,7 @@ const MAP_BASE=map.map(row=>row.slice());
 // Generate independent server room data without changing campaign map/cover
 // selection. This helper is synchronous; no room retains shared mutable cells.
 export function snapshotArena(arenaId){
-  if(!ARENAS.some(a=>a.id===arenaId))throw Error('Unsupported arena.');
+  if(!CAMPAIGN_ARENAS.some(a=>a.id===arenaId))throw Error('Unsupported arena.');
   const savedMap=map.map(row=>row.slice()),savedArena=activeArenaId,savedWidth=MAP_W,savedHeight=MAP_H,savedOperation=activeOperationId,savedHeights=[...blackFridayHeights];
   try{applyOperationLayout('first-strike',arenaId);return {map:map.map(row=>row.slice()),covers:ARENA_COVERS[arenaId].map(c=>({...c})),arena:arenaId};}
   finally{map.splice(0,map.length,...savedMap);MAP_W=savedWidth;MAP_H=savedHeight;activeArenaId=savedArena;activeOperationId=savedOperation;blackFridayHeights.clear();for(const [k,v]of savedHeights)blackFridayHeights.set(k,v);}

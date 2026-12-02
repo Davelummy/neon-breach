@@ -733,7 +733,8 @@ function syncParticles(frame) {
 let lastEnvKey = '';
 function updateEnvironment(frame) {
   const nvg = !!frame.nightVision && frame.mode === 'playing';
-  const envKey = `${frame.timeOfDay}|${nvg ? 'nvg' : 'std'}|${frame.opId==='black-friday'?'bf':'base'}`;
+  const freezingFog=frame.arenaId==='freezing-fog'&&!['black-friday','stadium'].includes(frame.opId);
+  const envKey = `${frame.timeOfDay}|${nvg ? 'nvg' : 'std'}|${frame.opId==='black-friday'?'bf':'base'}|${freezingFog}`;
   if (lastEnvKey === envKey) return;
   lastEnvKey = envKey;
   currentPalette=nvg?'nvg':frame.timeOfDay==='day'?'day':'night';
@@ -759,7 +760,7 @@ function updateEnvironment(frame) {
   } else if (day) {
     scene.background.set(0xb0c8d0);
     scene.fog.color.set(0x9ab4bc);
-    scene.fog.density = .007;
+    scene.fog.density = freezingFog?.031:.007;
     hemi.color.set(0xe8f6ff);
     hemi.groundColor.set(0x2a3838);
     sun.color.set(0xfff0d0);
@@ -772,7 +773,7 @@ function updateEnvironment(frame) {
     // Standard night (no NVG) — brighter than before so non-NVG ops stay playable.
     scene.background.set(0x101a24);
     scene.fog.color.set(0x1a2834);
-    scene.fog.density = .009;
+    scene.fog.density = freezingFog?.035:.009;
     hemi.color.set(0x9ab4c4);
     hemi.groundColor.set(0x121a22);
     sun.color.set(0xa0b8d0);

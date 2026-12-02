@@ -41,7 +41,8 @@ const types = {
   '.svg': 'image/svg+xml; charset=utf-8',
   '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
-  '.mp3': 'audio/mpeg'
+  '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4'
 };
 
 function json(response, status, body, extra = {}) {

@@ -417,6 +417,44 @@ return {createHuman,animateHuman,createWeaponModel};
 }
 export function createArenaLandmark(arena,{THREE,mat,mesh,wallMaterials,darkMetal}){
   const group=new THREE.Group();group.name=arena.name;group.visible=true;
+  if(arena.id==='freezing-fog'){
+    const ice=mat(0x86b3c4,.19,.35),rim=mat(0xd5e9ef,.62,.03),bark=mat(0x453e43,.92,0);
+    const light=new THREE.MeshBasicMaterial({color:0xffcf89});
+    function box(x,y,z,w,h,d,material){
+      const object=mesh(new THREE.BoxGeometry(w,h,d),material,false,true);
+      object.position.set(x,y,z);group.add(object);
+    }
+    function branch(start,end,radius,material){
+      const a=new THREE.Vector3(...start),b=new THREE.Vector3(...end);
+      const object=mesh(new THREE.CylinderGeometry(radius*.18,radius,a.distanceTo(b),5),material,false,true);
+      object.position.copy(a).lerp(b,.5);
+      object.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),b.sub(a).normalize());
+      group.add(object);
+    }
+    box(36.5,.045,30,5,.016,8,ice);
+    for(const x of [33.7,39.3]){
+      box(x,.47,30,.15,.11,8,darkMetal);
+      box(x,.53,30,.17,.025,8,rim);
+      for(let z=26;z<=34;z+=2){
+        box(x,.24,z,.14,.48,.14,darkMetal);
+        box(x,.53,z,.19,.08,.19,light);
+      }
+    }
+    for(let i=0;i<12;i++){
+      const x=i%2?40:33,z=21+Math.floor(i/2)*3.9,h=1.9+(i%4)*.28;
+      branch([x,0,z],[x+.16,h,z+.08],.087,bark);
+      for(let k=0;k<4;k++){
+        const y=h*(.42+k*.135),dx=(k%2?1:-1)*(.52+k*.11);
+        branch([x,y,z],[x+dx,y+.28,z+.22],.033,bark);
+        branch([x,y+.035,z],[x+dx,y+.312,z+.22],.025,rim);
+        for(let n=1;n<=4;n++){
+          const t=n/5,px=x+dx*t,py=y+.29*t;
+          branch([px,py,z+.22*t],[px+.07,py+.12,z+.22*t-.11],.012,rim);
+        }
+      }
+    }
+    return group;
+  }
   // Road furniture is above head height or outside the driving lanes.
   // No invisible colliders or decorative barricades across transport routes.
   const route=arena.id==='city-gate'?'AIRPORT ROAD / CITY GATE':arena.id==='millennium-park'?'MAITAMA / MILLENNIUM PARK':'JABI / LAKE DISTRICT';
