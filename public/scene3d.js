@@ -1,7 +1,7 @@
 import {createStadium} from './stadium-scene.js';
 import {createBlackFridayDistrict} from './black-friday-scene.js';
 import * as THREE from '/vendor/three.module.min.js';
-import {createCombatModels,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
+import {createCombatModels,createDistrictSurfaceLoader,createCoverDetails,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
 import {createVehicleFactory,animateVehicle} from './vehicle-presentation.js';
 import { planWallBatches, renderPixelRatio, releasePrivateModel } from '/render-utils.js';
 
@@ -177,17 +177,11 @@ function loadTex(path, key, bucket) {
     bucket[key] = texture;
   }, undefined, () => {});
 }
-texLoader.load('/assets/facility-wall.webp', texture => {
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1.4, 1.4);
-  for (const key of [1, 2, 3]) {
-    if (wallMaterials[key]) {
-      wallMaterials[key].map = texture;
-      wallMaterials[key].needsUpdate = true;
-    }
-  }
-}, undefined, () => {});
+// Reuse the free surface maps already shipped with the Philadelphia district.
+const applyDistrictSurface=createDistrictSurfaceLoader(THREE,texLoader);
+applyDistrictSurface(concrete,'plastered_wall_04');
+applyDistrictSurface(violetWall,'brick_wall_02');
+applyDistrictSurface(amberWall,'red_brick_03');
 loadTex('/assets/scout.webp', 'scout', bodyTextures);
 loadTex('/assets/trooper.webp', 'trooper', bodyTextures);
 loadTex('/assets/heavy.webp', 'heavy', bodyTextures);
@@ -222,7 +216,7 @@ function mesh(geometry, material, cast = true, receive = true) {
 
 function buildWorld() {
   const { map, WALL_HEIGHTS, MAP_W, MAP_H, STAIR_ZONES } = bridge.world;
-  const ground = mesh(new THREE.PlaneGeometry(MAP_W+34, MAP_H+34), mat(0x2a3538, .94, .03), false, true);
+  const ground = mesh(new THREE.PlaneGeometry(MAP_W+34, MAP_H+34), applyDistrictSurface(mat(0x2a3538,.94,.03),'concrete_pavement',{repeat:24,color:false,normal:.2}), false, true);
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(MAP_W / 2, -.025, MAP_H / 2);
   ground.userData.lowCullAlwaysVisible = true;
@@ -287,6 +281,7 @@ function buildWorld() {
 
   // Mission landmarks and grounded cover dressing create a readable combat route.
   const crateMaterial = mat(0x28363a, .72, .42);
+  const warningPaint=mat(0xd3a459,.63,.1);
   for(const [id,covers] of Object.entries(bridge.world.coverLayouts)){
     const group=new THREE.Group();group.visible=id==='city-gate';arenaCoverGroups.set(id,group);worldRoot.add(group);
     for(const cover of covers){
@@ -294,7 +289,8 @@ function buildWorld() {
       const item=mesh(new THREE.BoxGeometry(cover.w,cover.height,cover.d),color);
       item.position.set(cover.x,cover.height/2,cover.y);group.add(item);
       const stripe=mesh(new THREE.BoxGeometry(cover.w+.01,.065,cover.d+.01),cover.kind==='crate'?darkMetal:mat(0xffbb55,.8,.1),false,false);stripe.position.set(cover.x,cover.height*.65,cover.y);group.add(stripe);
-      for(const part of [item,stripe]){part.userData.cover=cover;part.userData.base=part.position.clone();coverParts.push(part);}
+      const details=createCoverDetails(cover,{THREE,mesh,group,darkMetal,concrete,warningPaint,wood:wallMaterials[8]});
+      for(const part of [item,stripe,...details]){part.userData.cover=cover;part.userData.base=part.position.clone();coverParts.push(part);}
     }
   }
 }
@@ -332,7 +328,7 @@ for(const arena of bridge.world.arenas){
   arenaLandmarks.set(arena.id,group);worldRoot.add(group);
 }
 // Two shared instanced draws; rebuild only when the mission layout changes.
-const roadTiles=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.012,1),mat(0xffffff,.96,0),2304);
+const roadTiles=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.012,1),applyDistrictSurface(mat(0xffffff,.96,0),'asphalt_02',{color:false,normal:.22}),2304);
 const roadLines=new THREE.InstancedMesh(new THREE.BoxGeometry(.07,.012,.65),mat(0xe6ddbc,.95,0),400);
 roadTiles.name='District asphalt boulevards';roadLines.name='Boulevard lane markings';
 for(const object of [roadTiles,roadLines]){object.userData.lowCullAlwaysVisible=true;object.castShadow=false;object.receiveShadow=true;object.count=0;worldRoot.add(object);}

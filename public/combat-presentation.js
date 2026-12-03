@@ -1,3 +1,51 @@
+export function createDistrictSurfaceLoader(THREE,texLoader,ownedTextures){
+ const surfaceTextures=new Map();
+ return function applyDistrictSurface(material, basename, {repeat=1, color=true, normal=.32}={}){
+  for(const [property,suffix] of [['map','diff'],['normalMap','nor'],['roughnessMap','rough']]){
+    if(property==='map'&&!color)continue;
+    const key=`${basename}_${suffix}:${repeat}`;
+    let texture=surfaceTextures.get(key);
+    if(!texture){
+      texture=texLoader.load(`/assets/black-friday/${basename}_${suffix}.webp`);
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.repeat.set(repeat,repeat);
+      texture.anisotropy=4;
+      if(property==='map')texture.colorSpace=THREE.SRGBColorSpace;
+      surfaceTextures.set(key,texture);
+      ownedTextures?.add(texture);
+    }
+    material[property]=texture;
+  }
+  material.normalScale.set(normal,normal);
+  material.needsUpdate=true;
+  return material;
+};
+}
+
+export function createCoverDetails(cover,{THREE,mesh,group,darkMetal,concrete,warningPaint,wood}){
+  const details=[];
+  function detail(w,h,d,x,y,z,material){
+    const part=mesh(new THREE.BoxGeometry(w,h,d),material,false,true);
+    part.position.set(cover.x+x,y,cover.y+z);
+    group.add(part);
+    details.push(part);
+  }
+  if(cover.kind==='crate'){
+    for(const x of [-cover.w*.38,cover.w*.38]){
+      detail(.065,cover.height+.015,cover.d+.025,x,cover.height/2,0,darkMetal);
+    }
+    detail(.22,.082,.025,0,cover.height*.84,cover.d/2,warningPaint);
+  }else if(cover.kind==='planter'){
+    detail(cover.w+.05,.07,cover.d+.05,0,cover.height-.035,0,concrete);
+  }else if(cover.kind==='bench'){
+    for(const x of [-cover.w*.35,cover.w*.35])detail(.075,.1,cover.d,x,cover.height+.05,0,darkMetal);
+    detail(cover.w,.055,.19,0,cover.height+.125,-cover.d*.33,wood);
+  }else{
+    detail(cover.w+.04,.055,cover.d+.04,0,cover.height-.027,0,concrete);
+  }
+  return details;
+}
+
 // Shared visual models: no simulation, persistence or network authority.
 export function createDistrictSkyline({THREE,mat,mesh,width=48}){
   const skyline=new THREE.Group();skyline.name='Abuja-inspired skyline';

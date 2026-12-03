@@ -4,7 +4,7 @@ import {movePlayer} from './multiplayer-movement.js';
 import {nearbyVehicle} from './multiplayer-vehicles.js';
 import {vehicleBounds} from './data.js';
 import {createVehicleFactory,animateVehicle} from './vehicle-presentation.js';
-import {createCombatModels,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
+import {createCombatModels,createDistrictSurfaceLoader,createCoverDetails,createArenaLandmark,createDistrictSkyline,populateDistrictRoads} from './combat-presentation.js';
 import {releasePrivateModel} from './render-utils.js';
 import {movementKey,normalizeRoomCode,combatActionHint,drawCombatRadar,selectConnectedGamepad} from './combat-interface.js';
 import {AudioSystem} from './audio.js';
@@ -65,8 +65,9 @@ const mat=(color,roughness=.7,metalness=.15)=>new THREE.MeshStandardMaterial({co
 const mesh=(geometry,material)=>new THREE.Mesh(geometry,material);
 const darkMetal=mat(0x11191d,.48,.72),blackMetal=mat(0x05080a,.38,.82),bodyTextures={},weaponTextures={};
 const ownedTextures=new Set(),textureConsumers=new Map(),loader=new THREE.TextureLoader();
+const applyDistrictSurface=createDistrictSurfaceLoader(THREE,loader,ownedTextures);
 function bodyMat(key,color,roughness=.72,metalness=.18){const material=mat(color,roughness,metalness);if(bodyTextures[key])material.map=bodyTextures[key];else if(key!=='none'){if(!textureConsumers.has(key))textureConsumers.set(key,new Set());textureConsumers.get(key).add(material);material.addEventListener('dispose',()=>textureConsumers.get(key)?.delete(material));}return material;}
-for(const [key,path,bucket] of [['trooper','trooper.webp',bodyTextures],['wall','facility-wall.webp',bodyTextures],['rifle','fp-rifle.webp',weaponTextures]])loader.load(`/assets/${path}`,texture=>{if(disposed){texture.dispose();return;}texture.colorSpace=THREE.SRGBColorSpace;if(key==='wall'){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(1.4,1.4);}ownedTextures.add(texture);bucket[key]=texture;for(const material of textureConsumers.get(key)||[]){material.map=texture;material.needsUpdate=true;}textureConsumers.delete(key);},undefined,()=>status('Some visual assets could not load. Reload to retry.'));
+for(const [key,path,bucket] of [['trooper','trooper.webp',bodyTextures],['rifle','fp-rifle.webp',weaponTextures]])loader.load(`/assets/${path}`,texture=>{if(disposed){texture.dispose();return;}texture.colorSpace=THREE.SRGBColorSpace;if(key==='wall'){texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(1.4,1.4);}ownedTextures.add(texture);bucket[key]=texture;for(const material of textureConsumers.get(key)||[]){material.map=texture;material.needsUpdate=true;}textureConsumers.delete(key);},undefined,()=>status('Some visual assets could not load. Reload to retry.'));
 const protectedMaterials=new Set([darkMetal,blackMetal]);
 const models=createCombatModels({THREE,mat,mesh,darkMetal,blackMetal,bodyMat,weaponTextures,enemyTypes:{specter:{body:'trooper',color:'#31f5db'}}});
 const createCar=createVehicleFactory({THREE,mat,mesh,darkMetal,blackMetal,cheapGlass:true});
@@ -117,14 +118,15 @@ function buildWorld(value){
   }
   if(worldRoot){worldRoot.traverse(o=>{if(o.isMesh){for(const material of [o.material].flat())if(material.map&&!ownedTextures.has(material.map))material.map.dispose();}});releasePrivateModel(worldRoot,protectedMaterials);scene.remove(worldRoot);}
   worldRoot=new THREE.Group();vehicleModels.clear();scene.add(worldRoot);const arena=ARENAS.find(a=>a.id===value.arena),night=value.timeOfDay==='night';scene.background=new THREE.Color(night?0x0b1725:0x9bb7bd);scene.fog=new THREE.FogExp2(night?0x112034:0x819da3,.019);hemiLight.color.set(night?0x819bd8:0xe8f6ff);hemiLight.intensity=night?1.15:1.85;sunLight.color.set(night?0x9dbbff:0xfff0d0);sunLight.intensity=night?1.15:3.4;
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(48,48),new THREE.MeshStandardMaterial({color:arena.ground,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.set(24,-.01,24);worldRoot.add(ground);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(48,48),applyDistrictSurface(mat(arena.ground,1,0),'concrete_pavement',{repeat:14,color:false,normal:.2}));ground.rotation.x=-Math.PI/2;ground.position.set(24,-.01,24);worldRoot.add(ground);
   const groups=new Map(),dummy=new THREE.Object3D();for(let y=0;y<48;y++)for(let x=0;x<48;x++){const type=value.map[y][x];if(!type)continue;const height=(x===0||y===0||x===47||y===47)?2.55:WALL_HEIGHTS[type],key=`${type}:${height}`;if(!groups.has(key))groups.set(key,[]);groups.get(key).push([x+.5,height/2,y+.5,height,type]);}
-  for(const cells of groups.values()){const [, , ,height,type]=cells[0],material=bodyMat(type<=3?'wall':'none',({1:0xb4afa0,2:0x8e9693,3:0xb79b7b,4:0xb7cad0,5:0xc7c4b7,6:0x386943,7:0x376e86,8:0x9a7b52})[type],.92,.02);if(type===4){material.transparent=true;material.opacity=.48;}const object=new THREE.InstancedMesh(new THREE.BoxGeometry(.98,height,.98),material,cells.length);cells.forEach(([x,y,z],i)=>{dummy.position.set(x,y,z);dummy.updateMatrix();object.setMatrixAt(i,dummy.matrix);});object.instanceMatrix.needsUpdate=true;object.computeBoundingSphere();worldRoot.add(object);}
+  for(const cells of groups.values()){const [, , ,height,type]=cells[0],material=bodyMat('none',({1:0xb4afa0,2:0x8e9693,3:0xb79b7b,4:0xb7cad0,5:0xc7c4b7,6:0x386943,7:0x376e86,8:0x9a7b52})[type],.92,.02);if(type<=3)applyDistrictSurface(material,['','plastered_wall_04','brick_wall_02','red_brick_03'][type]);if(type===4){material.transparent=true;material.opacity=.48;}const object=new THREE.InstancedMesh(new THREE.BoxGeometry(.98,height,.98),material,cells.length);cells.forEach(([x,y,z],i)=>{dummy.position.set(x,y,z);dummy.updateMatrix();object.setMatrixAt(i,dummy.matrix);});object.instanceMatrix.needsUpdate=true;object.computeBoundingSphere();worldRoot.add(object);}
   const wallMaterials={5:mat(0xc7c4b7,.85,.1),6:mat(0x386943,.95,0),7:mat(0x376e86,.3,.1),8:mat(0x9a7b52,.85,.1)};
-  for(const c of value.covers){const object=mesh(new THREE.BoxGeometry(c.w,c.height,c.d),mat(c.kind==='planter'?0x386943:c.kind==='bench'?0x9a7b52:0x28363a));object.position.set(c.x,c.height/2,c.y);worldRoot.add(object);}
+  const warningPaint=mat(0xd3a459,.63,.1);
+  for(const c of value.covers){const object=mesh(new THREE.BoxGeometry(c.w,c.height,c.d),mat(c.kind==='planter'?0x386943:c.kind==='bench'?0x9a7b52:0x28363a));object.position.set(c.x,c.height/2,c.y);worldRoot.add(object);createCoverDetails(c,{THREE,mesh,group:worldRoot,darkMetal,concrete:wallMaterials[5],warningPaint,wood:wallMaterials[8]});}
   worldRoot.add(createArenaLandmark(arena,{THREE,mat,mesh,wallMaterials,darkMetal}));
   worldRoot.add(createDistrictSkyline({THREE,mat,mesh}));
-  const roadTiles=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.012,1),mat(0xffffff,.96,0),2304),roadLines=new THREE.InstancedMesh(new THREE.BoxGeometry(.07,.012,.65),mat(0xe6ddbc,.95,0),400);
+  const roadTiles=new THREE.InstancedMesh(new THREE.BoxGeometry(1,.012,1),applyDistrictSurface(mat(0xffffff,.96,0),'asphalt_02',{color:false,normal:.22}),2304),roadLines=new THREE.InstancedMesh(new THREE.BoxGeometry(.07,.012,.65),mat(0xe6ddbc,.95,0),400);
   populateDistrictRoads({THREE,map:value.map,roadTiles,roadLines});worldRoot.add(roadTiles,roadLines);
   for(const car of value.vehicles||[]){const object=createCar(car.color,car.kind);object.position.set(car.x,0,car.y);object.rotation.y=-car.dir;vehicleModels.set(car.id,object);worldRoot.add(object);}
 }
